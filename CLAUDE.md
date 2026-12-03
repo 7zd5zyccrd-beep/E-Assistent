@@ -611,6 +611,21 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   `kreisOkText` entfällt in Erfassen und Messen – schob beim Erscheinen/Verschwinden den Inhalt; den Wechsel zeigt
   `#title .tnr.neu`. Nicht wieder einführen.
 
+## Designprüfung und Bewegungskonzept (03.12.2026)
+
+- **v1.304 (Designprüfung, selbständig):** `#toast` mit `left/right:16px; margin:auto; width:fit-content`
+  (vorher `left:50%` – brach nach halber Breite um); iPad einspaltig: `.actionbar .inner` max. 720 px wie
+  der Inhalt; `.mat .nm` mit Silbentrennung (nur dort – bei `.warn` sah sie schlecht aus); zugeklappter
+  Prüfpunkt-Abschnitt mit unbestätigten Vorschlägen `z-ask` statt `z-ok`; `#detailEmpty` leiser Hinweis;
+  `aria-current` an der Bereichsleiste; tote Regeln `.plan-kopf`, `.zieh-ziel`, `.zieh-platz` entfernt.
+- **Messung Ziehen (v1.303, CPU ÷ 4):** Bildrate stabil, aber Sprünge rund um freie TE: Block klappt in der
+  Nähe auf (darunter alles +109 px), Ziel fällt beim Eintritt in den Block zurück (Nachbar gleitet 79 px
+  zurück), `rasten` lässt die Zeile stehen und dann in 30-px-Stufen springen. Zwischen Kreisen ruhig.
+- **Konzept** (Artifact „E-Assistent Bewegungskonzept“, https://claude.ai/artifact/7KceGoAUWmtG6Xa3D4cZDB):
+  E1 ganz ausweichen beim Kreuzen, E2/E3 freier Block bleibt gleich hoch + Reihen-Lineal + seitlich
+  schieben für freie TE davor (ohne Einrasten), E4 Griff 180 ms mit Ring + Zeile lange drücken; Katalog
+  E5–E6, G1–G14. **Wartet auf Jeans Entscheidung** – nichts davon ist umgesetzt.
+
 ## Offen – von Jean noch am Gerät zu prüfen (Stand v1.303, 30.10.2026)
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
