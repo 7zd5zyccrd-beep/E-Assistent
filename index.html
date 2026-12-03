@@ -10,6 +10,12 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.305 03.12.2026 Erfassen, Ziehen in der Planliste (Bewegungskonzept, Jean: alles ja; freie TE einzeln
+                    anwaehlen): Nachbarn weichen ganz aus, sobald die Zeile sie kreuzt (weich, 0,2 s); ueber
+                    einem freien Block faellt das Ziel nicht mehr zurueck, was schon auswich, bleibt; der Block
+                    oeffnet sich weich statt aufzuspringen, jede TE darin bleibt einzeln waehlbar; kein
+                    Einrasten mehr – die Zeile bleibt am Finger; oben ein Lineal der Zielreihe (12 TE, Ziel
+                    gruen); Griff nach 180 ms mit Ring, oder die ganze Zeile lange druecken.
   v1.304 03.12.2026 Designpruefung (alle Ansichten, iPhone, iPad, dunkel): Hinweise unten nutzen die volle
                     Breite (brachen nach halber Breite um); iPad: Fussleiste so breit wie der Inhalt;
                     Material: lange Namen werden getrennt statt unter die Minus-Taste zu laufen;
@@ -3486,6 +3492,31 @@ input.ungueltig{border-color:var(--fault)!important;color:var(--fault)}   /* v1.
   .app:not(.split) :is(#view-new,#view-checks,#view-settings,#view-lagerart,#view-lagerbest,#view-lagerein) .actionbar .inner{max-width:720px}
 }
 
+/* ---------- v1.305 Ziehen (Bewegungskonzept E1–E4) ---------- */
+/* Ring am Griff füllt sich in GRIFF_HALTEN (180 ms) – dann geht die Zeile mit */
+@property --halt{syntax:'<number>';inherits:false;initial-value:0}
+.ord-zeile .ord-griff{position:relative}
+.ord-zeile .ord-griff::after{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
+  opacity:0;pointer-events:none;background:conic-gradient(var(--pe) calc(var(--halt) * 1turn), transparent 0);
+  -webkit-mask:radial-gradient(circle, transparent 11.5px, #000 12.5px);mask:radial-gradient(circle, transparent 11.5px, #000 12.5px)}
+.ord-zeile.griff-laedt .ord-griff::after{opacity:1;animation:haltFuellen 180ms linear forwards}
+@keyframes haltFuellen{from{--halt:0}to{--halt:1}}
+/* langes Drücken auf der Zeile: kein Menü */
+.ord-zeile{-webkit-touch-callout:none}
+/* Reihen-Lineal beim Ziehen */
+.reihen-lineal{position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px 9px;
+  box-shadow:0 6px 18px rgba(0,0,0,.18);opacity:0;transform:translateY(-6px);pointer-events:none;
+  transition:opacity 160ms ease-out, transform 200ms cubic-bezier(.2,.8,.2,1)}
+.reihen-lineal.an{opacity:1;transform:none}
+.reihen-lineal .rl-kopf{display:flex;justify-content:space-between;align-items:baseline;font:600 13px/1 var(--f-label);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px}
+.reihen-lineal .rl-nr{font:700 16px/1 var(--f-label);letter-spacing:.03em;color:var(--ink);font-variant-numeric:tabular-nums}
+.reihen-lineal .rl-te{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+.reihen-lineal .rl-te i{height:20px;border-radius:4px;background:var(--line);transition:background-color 120ms, box-shadow 120ms}
+.reihen-lineal .rl-te i.fi{background:var(--ink-soft)}
+.reihen-lineal .rl-te i.frei{background:transparent;box-shadow:inset 0 0 0 1.5px var(--field-border)}
+.reihen-lineal .rl-te i.ziel{background:var(--pe);box-shadow:none}
+@media (prefers-reduced-motion:reduce){.reihen-lineal{transition:none}}
+
 @media (prefers-color-scheme:dark){
   /* v1.285 (Designteam Dunkelmodus, Jean: „das Grün ist zu stechend, andere Dinge treten
      in den Hintergrund“; Variante A „Grün gedämpft“): das Logogrün trug hier sieben Rollen
@@ -4826,7 +4857,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.304';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.305';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 03.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -7363,6 +7394,7 @@ function ordnenZeigen(){
   $$('#boardBody .ord-zeile').forEach(z => {
     z.onclick = e => {
       if(e.target.closest('.ord-griff')) return;
+      if(Date.now() < ordnenKlickSperre) return;      // v1.305: Loslassen nach langem Drücken öffnet nichts
       if(e.target.closest('[data-reihe]')){            // v1.225: Rest der Reihe frei lassen
         const c = PROJ.items.find(i => i.kind === 'circuit' && i.cid === z.dataset.ord);
         if(!c) return;
@@ -7404,24 +7436,34 @@ function ordnenZeigen(){
     /* v1.240 (Jean: beim Scrollen am Griff ungewollt verschoben): mit dem Finger erst
        nach kurzem Halten ziehen – bewegt er sich vorher, rollt die Liste (touch-action
        pan-y am Griff, der Browser meldet dann pointercancel) */
-    g.addEventListener('pointerdown', e => {
-      const los = ev => bundMoeglich(z) ? bundZiehen(z, ev) : ordnenZiehen(z, ev);   // v1.247
-      if(e.pointerType === 'mouse'){ los(e); return; }
+    /* v1.305 (Bewegungskonzept E4, Jean ja): am Griff reichen 180 ms, ein Ring am Griff füllt
+       sich bis dahin; zusätzlich die ganze Zeile lange drücken (400 ms, wie in iOS-Listen).
+       Antippen öffnet weiter den Kreis, Bewegen vorher rollt die Liste. */
+    const halten = (e, amGriff) => {
+      const los = ev => { bundMoeglich(z) ? bundZiehen(z, ev) : ordnenZiehen(z, ev); };   // v1.247
+      if(e.pointerType === 'mouse'){ if(amGriff) los(e); return; }
       const x0 = e.clientX, y0 = e.clientY;
       z.classList.add('halten');
+      if(amGriff) z.classList.add('griff-laedt');
       const weg = () => {
-        clearTimeout(t); z.classList.remove('halten');
+        clearTimeout(t); z.classList.remove('halten', 'griff-laedt');
         document.removeEventListener('pointermove', mv);
         document.removeEventListener('pointerup', weg);
         document.removeEventListener('pointercancel', weg);
       };
       const mv = ev => { if(Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) weg(); };
-      const t = setTimeout(() => { weg(); los(e); }, GRIFF_HALTEN);
+      const t = setTimeout(() => { weg(); los(e); }, amGriff ? GRIFF_HALTEN : ZEILE_HALTEN);
       document.addEventListener('pointermove', mv);
       document.addEventListener('pointerup', weg);
       document.addEventListener('pointercancel', weg);
+    };
+    g.addEventListener('pointerdown', e => halten(e, true));
+    z.addEventListener('pointerdown', e => {
+      if(e.target.closest('.ord-griff, .ord-wahl, button, input')) return;
+      halten(e, false);
     });
-    g.addEventListener('touchmove', e => { if(z.classList.contains('zieht')) e.preventDefault(); }, {passive:false});   // iOS: beim Ziehen nicht rollen
+    z.addEventListener('touchmove', e => { if(z.classList.contains('zieht')) e.preventDefault(); }, {passive:false});   // iOS: beim Ziehen nicht rollen (v1.305: ganze Zeile)
+    z.addEventListener('contextmenu', e => { if(z.classList.contains('zieht') || z.classList.contains('halten')) e.preventDefault(); });
   });
 }
 /* v1.247 (Jean, 1–3 ja): die markierten Zeilen als Gruppe ziehen. Beim Anfassen
@@ -7700,6 +7742,38 @@ function ordnenZiehen(zeile, e, leerBund){
     });
   }
   const sEl = zeile.querySelector('.s');
+  /* v1.305 (Bewegungskonzept E2, Jean ja): beim Ziehen zeigt ein Lineal die Zielreihe – zwölf TE,
+     belegt grau, FI dunkler, frei schraffiert, grün, wo die gezogene Zeile landet. Es steht oben
+     über der Liste und weicht nach unten aus, wenn der Finger oben ist. */
+  const lineal = istFrei(selbst) ? null : document.createElement('div');
+  if(lineal){
+    lineal.className = 'reihen-lineal';
+    lineal.setAttribute('aria-hidden', 'true');
+    lineal.innerHTML = `<div class="rl-kopf"><span class="rl-r"></span><b class="rl-nr"></b></div><div class="rl-te">${'<i></i>'.repeat(ROW_SIZE)}</div>`;
+    document.body.appendChild(lineal);
+  }
+  const linealMalen = (plan, p) => {
+    if(!lineal || !p) return;
+    const r = Math.ceil(p.no / ROW_SIZE);
+    lineal.querySelector('.rl-r').textContent = `Reihe ${r}`;
+    lineal.querySelector('.rl-nr').textContent = '→ ' + nrText(p);
+    [...lineal.querySelector('.rl-te').children].forEach((el, k) => {
+      const n = (r - 1) * ROW_SIZE + k + 1, q = plan.find(x => x.te > 0 && n >= x.no && n <= x.bis);
+      el.className = !q || istFrei(q.c) ? 'frei' : q.c === selbst ? 'ziel' : istFiZeile(q.c) ? 'fi' : '';
+    });
+  };
+  let linealUnten = null;
+  const linealSetzen = () => {
+    if(!lineal) return;
+    const k = kanten(), b = box.getBoundingClientRect();
+    const unten = y < k.oben + (k.unten - k.oben) * 0.4;
+    lineal.style.left = (b.left + 4) + 'px'; lineal.style.width = Math.max(200, b.width - 8) + 'px';
+    if(unten === linealUnten) return;
+    linealUnten = unten;
+    lineal.style.top = unten ? '' : (k.oben + 8) + 'px';
+    lineal.style.bottom = unten ? (innerHeight - k.unten + 8) + 'px' : '';
+    lineal.classList.add('an');
+  };
   const zielZeigen = w => {
     Object.entries(kopfEl).forEach(([r, k]) => k.classList.toggle('ziel', !!w.anfang && +r === w.r));
     const plan = gedacht(w), p = plan.find(x => x.c === selbst);
@@ -7717,6 +7791,7 @@ function ordnenZiehen(zeile, e, leerBund){
     zeile.classList.toggle('ueber-frei', !!w.frei);
     /* das Ziel steht auch in der Unterzeile der gezogenen Zeile – der Platzhalter liegt
        oft genau unter dem Finger; die Bezeichnung bleibt frei */
+    linealMalen(plan, p);
     const text = p && !istFrei(selbst) ? `→ ${nrText(p)} · Reihe ${Math.ceil(p.no / ROW_SIZE)}` : '';
     const extra = w.frei && w.frei.k ? ` · ${w.frei.k} frei davor` : '';
     if(sEl && text) sEl.innerHTML = `<b class="zieh-text">${esc(text + extra)}</b>`;
@@ -7728,30 +7803,9 @@ function ordnenZiehen(zeile, e, leerBund){
      aber mit kleinem Federn an (scale/Schatten); die übrigen weichen federnd aus */
   const ueberg = 'scale 140ms cubic-bezier(.34,1.4,.64,1), box-shadow 140ms ease-out';
   zeile.style.transition = ueberg;
-  /* v1.291 (Designteam, Jean 6 ja – Versuch): über einem freien Block rastet die Zeile Stufe für
-     Stufe ein (80 ms) statt stufenlos zu gleiten; die Stufe ergibt sich weiter aus dem Finger.
-     Die neue Stufe blitzt kurz auf, die Zielangabe wächst kurz – sichtbares „Klick“ ohne Vibrieren. */
-  let rastet = false, rastStufe = '';
-  const rasten = fr => {
-    const an = !!fr && !BEWEGUNG_AUS();
-    if(an !== rastet){ rastet = an; zeile.style.transition = ueberg + (an ? ', transform 80ms ease-out' : ''); }
-    if(!an) { rastStufe = ''; return false; }
-    const {w} = freiW.get(fr.i), l = lagen[fr.i], teS = Math.max(1, parseInt(selbst.te, 10) || 1);
-    const pd = offen.has(fr.i) ? freiRand : 0, iH = Math.max(1, l.h - 2 * pd);
-    const mitteZiel = l.top + pd + (fr.k + Math.min(teS, w) / 2) * iH / w;
-    zeile.style.transform = `translateY(${mitteZiel - lagen[von].h / 2 - lagen[von].top}px)`;
-    const st = fr.i + ':' + fr.k;
-    if(st !== rastStufe){
-      if(rastStufe) setTimeout(() => {
-        const sk = skalen.get(fr.i), el = sk && sk.children[fr.k];
-        if(el && el.animate) el.animate([{filter:'brightness(1.25)'}, {filter:'none'}], {duration:120, easing:'ease-out'});
-        const tx = zeile.querySelector('.zieh-text');
-        if(tx && tx.animate) tx.animate([{transform:'scale(1.1)'}, {transform:'none'}], {duration:140, easing:'cubic-bezier(.34,1.4,.64,1)'});
-      });
-      rastStufe = st;
-    }
-    return true;
-  };
+  /* v1.305 (Bewegungskonzept E3, Jean ja): das Einrasten über freien Blöcken (v1.291) entfällt –
+     die Zeile blieb stehen und sprang dann in Stufen, der Finger löste sich sichtbar von ihr.
+     Die Zeile folgt immer dem Finger; welche TE sie belegt, zeigen Skala und Lineal. */
   /* v1.242: auch Überschriften rücken; v1.292: Übergang je nach Bewegung in ausweichen() */
   /* freie Blöcke in der Nähe des Fingers öffnen, entfernte schließen (v1.288) */
   const offen = new Map();                           // Index → Ausgleich, um den gerollt wurde
@@ -7759,13 +7813,19 @@ function ordnenZiehen(zeile, e, leerBund){
      nächste Reihe): oben und unten so viel Rand, dass die Zeile auch auf der ersten und letzten
      Stufe ganz im Block steht */
   const freiRand = Math.max(0, (lagen[von].h - FREI_STUFE) / 2);
+  /* v1.305 (Bewegungskonzept, Messung: beim Öffnen sprang alles darunter in einem Bild um gut 100 px):
+     öffnet oder schließt sich ein Block, gleiten die übrigen Zeilen von ihrer alten Lage auf dem
+     Bildschirm an die neue (200 ms, zusätzlich zum Ausweichen), der Block wächst sichtbar auf. */
+  let addGeht = false;
+  try { addGeht = 'composite' in KeyframeEffect.prototype; } catch(err){}
   const naehe = () => {
     if(!freiW.size) return false;
     const n = lagen[von].h;
-    let geaendert = false;
+    let geaendert = false, vorher = null, sc0 = 0;
     freiW.forEach(({w}, i) => {
       const l = lagen[i], nah = mitteJetzt >= l.top - n && mitteJetzt < l.top + l.h + n;
       if(nah === offen.has(i) || w < 2) return;
+      if(!vorher){ vorher = new Map(elems.map(el => [el, el.offsetTop])); sc0 = bildY(); }
       const z = zeilen[i], hVor = z.offsetHeight;
       const oben = l.top + l.h / 2 < mitteJetzt;     // Block über dem Finger: wächst nach oben
       const sk = skalen.get(i);
@@ -7777,32 +7837,55 @@ function ordnenZiehen(zeile, e, leerBund){
       if(!nah){ comp = -(offen.get(i) || 0); if(comp){ const vor = bildY(); bildNach(vor + comp); comp = bildY() - vor; } }
       ausgleich += comp;
       if(nah) offen.set(i, comp); else offen.delete(i);
+      if(nah && dh > 0 && !BEWEGUNG_AUS() && z.animate)
+        z.animate([{clipPath: oben ? `inset(${dh}px 0 0 0 round 8px)` : `inset(0 0 ${dh}px 0 round 8px)`}, {clipPath:'inset(0 0 0 0 round 8px)'}], {duration:240, easing:'cubic-bezier(.4,0,.2,1)'});
       geaendert = true;
     });
-    if(geaendert){ messen(); schluessel = ''; }
+    if(geaendert){
+      if(addGeht && vorher && !BEWEGUNG_AUS()){
+        const dsc = bildY() - sc0;
+        elems.forEach(el => {
+          if(el === zeile) return;
+          const d = (el.offsetTop - vorher.get(el)) - dsc;
+          if(Math.abs(d) <= 1) return;
+          const r = el.getBoundingClientRect();        // nur, was im Bild oder knapp daneben liegt
+          if(r.bottom > -300 && r.top < innerHeight + 300)
+            el.animate([{transform:`translateY(${-d}px)`}, {transform:'translateY(0px)'}], {duration:240, easing:'cubic-bezier(.4,0,.2,1)', composite:'add'});
+        });
+      }
+      messen(); schluessel = '';
+    }
     return geaendert;
   };
-  let freiJetzt = false;
-  /* v1.292 (Jean: der Platz machende Kreis schnappte zu plötzlich an die neue Lage): die Zeilen
-     weichen stufenlos aus, während die gezogene Zeile sich ihnen nähert – über eine Zeilenhöhe,
-     vollständig genau dann, wenn das Ziel umspringt (Mitte erreicht) – und kommen beim Zurückziehen
-     ebenso zurück. Über einem freien Block stehen alle auf ihrem Platz (dort zeigt die Skala das Ziel). */
+  let freiJetzt = null;
+  /* v1.305 (Bewegungskonzept E1, Jean ja): Nachbarn weichen ganz aus, sobald die gezogene Zeile
+     sie sichtbar kreuzt (Schwelle wie v1.293), in einer weichen Bewegung von 200 ms – statt
+     stufenlos mit jedem Fingerweg (v1.292), was zäh wirkte. Über einem freien Block bleibt, was
+     schon ausgewichen ist (vorher glitt alles zurück, das Ziel fiel um eins zurück); der Block
+     selbst steht, in ihm zeigt die Skala die TE. */
+  /* liegt el (Lage L, stand es vor dem Ziehen darunter: nach) im Ergebnis vor der gezogenen Zeile?
+     Freie Blöcke gelten erst an ihrer Kante als gekreuzt – in ihnen wird nach TE gewählt (v1.305,
+     Jean: die freien TE einzeln anwählen, den Block nicht als Ganzes überspringen) */
+  const freiEl = new Set([...freiW.keys()].map(i => zeilen[i]));
+  const davor = (el, L, nach) => freiEl.has(el)
+    ? (nach ? mitteJetzt >= L.top + L.h : mitteJetzt >= L.top)
+    : unter(L.top + L.h / 2, nach);
   const verschub = new Map();
   const ausweichen = () => {
-    const H = lagen[von].h, platz = H + abstand, m = mitteJetzt, d0 = elems.indexOf(zeile);
+    const H = lagen[von].h, platz = H + abstand, d0 = elems.indexOf(zeile);
+    const fi = freiJetzt ? elems.indexOf(zeilen[freiJetzt.i]) : -1;
     elems.forEach((el, i) => {
       if(el === zeile) return;
       let sh = 0;
-      if(!freiJetzt){
-        const L = elLagen.get(el), c = L.top + L.h / 2;
-        const f = Math.max(0, Math.min(1, i > d0 ? (m - (c - H)) / H : (c + H - m) / H));
-        sh = (i > d0 ? -platz : platz) * f;
+      if(fi >= 0){
+        if(i > d0 && i < fi) sh = -platz;            // zwischen Herkunft und Block (Block darunter)
+        else if(i < d0 && i > fi) sh = platz;        // ebenso, Block darüber
+      } else {
+        if(davor(el, elLagen.get(el), i > d0) === (i > d0)) sh = i > d0 ? -platz : platz;
       }
-      sh = Math.round(sh * 2) / 2;
       const alt = verschub.get(el) || 0;
       if(sh === alt) return;
-      /* großer Sprung (freier Block an/aus): federnd; sonst folgt die Zeile dem Finger dicht */
-      el.style.transition = Math.abs(sh - alt) > platz * 0.4 ? 'transform 200ms cubic-bezier(.3,1.25,.5,1)' : 'transform 60ms linear';
+      el.style.transition = 'transform 200ms cubic-bezier(.2,.8,.2,1)';
       el.style.transform = sh ? `translateY(${sh}px)` : '';
       verschub.set(el, sh);
     });
@@ -7815,18 +7898,19 @@ function ordnenZiehen(zeile, e, leerBund){
     /* v1.293 (Jean, Video: die Zeile stand schon sichtbar zwischen den Kreisen und schnappte doch
        zurück): das Ziel springt, wo sich die Zeilen sichtbar kreuzen – eine halbe Zeilenhöhe vor
        der Mitte des Nachbarn, wenn dieser halb ausgewichen ist (ausweichen() ist darauf abgestimmt) */
-    ziel = lagen.filter((l, i) => i !== von && unter(l.top + l.h / 2, i > von)).length;
-    if(!rasten(imFrei())) zeile.style.transform = `translateY(${d}px)`;   // v1.291
+    ziel = lagen.filter((l, i) => i !== von && davor(zeilen[i], l, i > von)).length;   // v1.305: freie Blöcke an der Kante
+    zeile.style.transform = `translateY(${d}px)`;
     /* v1.288 (Designteam: jede Fingerbewegung rechnete die ganze Liste neu – auf dem
        iPhone fiel bei vielen Zeilen jedes 3.–5. Bild aus): neu gerechnet wird nur, wenn
        sich das Ziel ändert */
     const fr = imFrei();
     const koepfeDrueber = Object.keys(koepfe).filter(r => unter(koepfe[r], koepfeNach[r])).length;
     const sch = [ziel, fr ? fr.i + ':' + fr.k : '', koepfeDrueber].join('|');
+    linealSetzen();
     if(sch === schluessel){ ausweichen(); return; }
     schluessel = sch;
     const w = wohin();
-    freiJetzt = !!w.frei;                            // im freien Block rückt nichts, dort zeigt die Skala das Ziel
+    freiJetzt = w.frei || null;                      // v1.305: im freien Block bleibt stehen, was schon auswich
     zielZeigen(w);
     ausweichen();
   };
@@ -7859,11 +7943,13 @@ function ordnenZiehen(zeile, e, leerBund){
   /* v1.288: je Bild einmal rechnen, nicht je Fingerereignis – die Zeile selbst folgt sofort */
   const mv = ev => {
     y = ev.clientY;
-    if(!rastet) zeile.style.transform = `translateY(${Math.max(dMin, Math.min(dMax, y + bildY() - y0))}px)`;
+    zeile.style.transform = `translateY(${Math.max(dMin, Math.min(dMax, y + bildY() - y0))}px)`;
     if(!rafMalen) rafMalen = requestAnimationFrame(() => { rafMalen = 0; malen(); });
   };
   malen();
   const ende = () => {
+    ordnenKlickSperre = Date.now() + 400;            // v1.305: das Loslassen öffnet keinen Kreis
+    if(lineal){ lineal.classList.remove('an'); setTimeout(() => lineal.remove(), 200); }
     cancelAnimationFrame(lauf);
     if(rafMalen){ cancelAnimationFrame(rafMalen); rafMalen = 0; }
     malen();
@@ -7899,7 +7985,9 @@ function ordnenZiehen(zeile, e, leerBund){
    („bis Reihenende“ bleibt anpassbar; reicht die Zeile bis ans Ende, steht sie
    dort fest wie in v1.232). Setzt selbst.amEnde; liefert die neue Reihenfolge. */
 const FREI_STUFE = 30;
-const GRIFF_HALTEN = 250;                            // v1.240: so lange halten, bis die Zeile mitgeht (ms)                               // Fingerweg je TE beim Ziehen (px, etwa 8 mm)
+const GRIFF_HALTEN = 180;                            // v1.240: so lange halten, bis die Zeile mitgeht (ms; v1.305 statt 250)
+const ZEILE_HALTEN = 400;                            // v1.305: lange Drücken auf der Zeile selbst
+let ordnenKlickSperre = 0;                           // v1.305: bis dahin öffnet ein Tipp keinen Kreis (nach dem Ziehen)
 /* v1.242: Breite des freien Blocks, wenn die gezogene Zeile ihren Platz verlassen hat –
    kommt sie aus derselben Reihe, wächst „bis Reihenende“ um ihre Breite */
 function freiBreiteOhne(liste, selbst, f){
