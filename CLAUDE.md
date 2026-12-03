@@ -655,8 +655,12 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   Layout, bei offenem Blatt, für Vorschau/Kamera/SAM; zwei `go` im selben Takt → nur das erste
   (`abgangFrisch`). Tests, die gleich nach `go` messen, sehen das Bild 0,3 s lang mit (Überlaufprüfung:
   „raus: … Fertig“ ist das Bild). Prüfung `t307.mjs`.
+- **v1.308 (Jean: nach dem Wischen flackerte die Ansicht nochmal):** das Einblenden der neuen Ansicht
+  (v1.258) wird beim Wischen per Inline-`animation:none` an der Ansicht unterdrückt (in `go`, nur bei
+  wechselnder Ansicht). Vorher eine `:has(.view.abgang)`-Regel – sie fiel beim Aufräumen weg, das
+  Einblenden startete nachträglich. Prüfung `t308.mjs` (Deckkraft je Bild nach dem Wechsel).
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.307, 03.12.2026)
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.308, 03.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.

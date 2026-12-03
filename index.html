@@ -10,6 +10,9 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.308 03.12.2026 Seitenwechsel (Jean: nach dem Wischen flackerte die Ansicht nochmal): das kurze
+                    Einblenden der neuen Ansicht (v1.258) startete nach dem Wischen nachtraeglich –
+                    entfaellt beim Wischen jetzt ganz.
   v1.307 03.12.2026 Seitenwechsel mit Richtung (Bewegungskonzept G1, Jean: ja, einzeln): vorwaerts schiebt
                     sich die neue Ansicht von rechts ueber die alte, zurueck gleitet die alte nach rechts
                     hinaus; zwischen den Bereichen nach der Lage des Reiters. Bewegt wird nur ein Bild der
@@ -3563,8 +3566,6 @@ body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
 .view.abgang{display:flex!important;flex-direction:column;position:fixed;z-index:35;overflow:hidden;pointer-events:none;
   background:var(--enclosure);box-sizing:border-box;animation:none}
 .abgang-kante{position:fixed;z-index:36;width:0;pointer-events:none;box-shadow:-6px 0 18px 2px rgba(0,0,0,.2)}
-/* die neue Ansicht blendet beim Seitenwechsel nicht zusätzlich über (v1.258) – das Bild darüber genügt */
-body:has(.view.abgang) .view.active{animation:none}
 
 @media (prefers-color-scheme:dark){
   /* v1.285 (Designteam Dunkelmodus, Jean: „das Grün ist zu stechend, andere Dinge treten
@@ -4907,7 +4908,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.307';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.308';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 03.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -6045,6 +6046,10 @@ function go(name, push = true){
   praesenzSetzen(PROJ && !archOffen && PROJECT_VIEWS.includes(name) ? PROJ.id : null);
   homeTickerSetzen(name === 'home');
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  /* v1.308 (Jean: nach dem Wischen flackerte die Ansicht nochmal): beim Seitenwechsel blendet die neue
+     Ansicht nicht zusätzlich ein (v1.258). Fest an der Ansicht, nicht über eine Regel, die nur gilt,
+     solange das Bild darüber steht – fiel sie beim Aufräumen weg, startete das Einblenden nachträglich. */
+  { const nv = $('#view-' + name); if(nv && vorherAnsicht !== name) nv.style.animation = wechsel ? 'none' : ''; }
   leistenPlatz();                                  // v1.124: Platz unter der festen Leiste
   modusZeigen(name);
   $('#title').textContent = TITLES[name] || 'E-Assistent';
