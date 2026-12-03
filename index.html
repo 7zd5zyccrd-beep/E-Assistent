@@ -10,6 +10,14 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.306 03.12.2026 Bewegungspaket (Bewegungskonzept, Jean: ja): Umschalter – die dunkle Flaeche gleitet
+                    zur neuen Wahl; nach "Weiter" rollt die Kreisnummer im Kopf; Zaehler an Messen und
+                    Pruefpunkte huepfen, wenn sich die Zahl aendert; die Wolke zeigt den Abgleich (Pfeile
+                    kreisen, danach zeichnet sich der Haken); Hinweise mit "Rueckgaengig" zeigen ihre Frist
+                    als Balken, nach unten wischen schliesst; Blaetter haben auf dem iPhone einen Griff,
+                    nach unten ziehen schliesst (wie Abbrechen), sie gleiten beim Schliessen hinaus;
+                    Messwerte und Pruefpunkt-Abschnitte gehen weich auf; Zusammenlegen – die Zeilen gleiten
+                    ineinander, Entfernen – die Zeilen klappen zusammen.
   v1.305 03.12.2026 Erfassen, Ziehen in der Planliste (Bewegungskonzept, Jean: alles ja; freie TE einzeln
                     anwaehlen): Nachbarn weichen ganz aus, sobald die Zeile sie kreuzt (weich, 0,2 s); ueber
                     einem freien Block faellt das Ziel nicht mehr zurueck, was schon auswich, bleibt; der Block
@@ -3517,6 +3525,36 @@ input.ungueltig{border-color:var(--fault)!important;color:var(--fault)}   /* v1.
 .reihen-lineal .rl-te i.ziel{background:var(--pe);box-shadow:none}
 @media (prefers-reduced-motion:reduce){.reihen-lineal{transition:none}}
 
+/* ---------- v1.306 Bewegungspaket (E6, G2, G3, G6–G10) ---------- */
+/* G3: gleitende Fläche im Umschalter (nur während des Gleitens) */
+.seg.seg-gleitet{position:relative;background:var(--surface)}
+.seg.seg-gleitet > button{position:relative;z-index:1;background:transparent!important}
+.seg-flaeche{position:absolute;z-index:0;pointer-events:none;display:block}
+/* G2: Kreisnummer rollt */
+#title .tnr-rolle{display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:bottom}
+#title .tnr-band{display:block}
+#title .tnr-band > span{display:block;height:1.2em}
+/* G9: Wolke – Pfeile kreisen beim Abgleich, danach zeichnet sich der Haken */
+#btnWolke .lauf{display:none;transform-box:fill-box;transform-origin:center}
+body[data-netz="an"][data-abgleich] #btnWolke .lauf{display:inline;animation:wolkeDreh 1s linear infinite}
+body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
+#btnWolke.fertig .an{stroke-dasharray:12;stroke-dashoffset:12;animation:hakenZiehen 320ms ease-out forwards}
+@keyframes wolkeDreh{to{transform:rotate(360deg)}}
+@keyframes hakenZiehen{to{stroke-dashoffset:0}}
+/* G6: Hinweis federt herein, Frist als Balken */
+#toast{overflow:hidden;transition:opacity .2s, transform .32s cubic-bezier(.2,1.25,.4,1)}
+#toast .toast-frist{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--brand);transform-origin:left;pointer-events:none}
+#toast{touch-action:none}
+/* G7: Griff am Blatt (iPhone) */
+@media (max-width:700px){
+  #modal .modal-box{position:relative;padding-top:24px}
+  #modal .modal-box::before{content:"";position:absolute;top:8px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--line)}
+}
+@media (prefers-reduced-motion:reduce){
+  body[data-abgleich] #btnWolke .lauf{animation:none}
+  #toast{transition:opacity .2s}
+}
+
 @media (prefers-color-scheme:dark){
   /* v1.285 (Designteam Dunkelmodus, Jean: „das Grün ist zu stechend, andere Dinge treten
      in den Hintergrund“; Variante A „Grün gedämpft“): das Logogrün trug hier sieben Rollen
@@ -3922,7 +3960,7 @@ function nameGross(s){
       signOut: m[1].signOut,
       ref:     m[2].ref,
       get:     m[2].get,
-      set:     m[2].set,
+      set:     function(r, v){ var p = m[2].set(r, v); if(window.abgleichLaeuft) window.abgleichLaeuft(p); return p; },   // v1.306: Wolke zeigt den Abgleich
       onValue: m[2].onValue
     };
     return m[1].setPersistence(auth, m[1].browserLocalPersistence)
@@ -4078,7 +4116,8 @@ function nameGross(s){
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M7 18.5h10a4.2 4.2 0 0 0 .6-8.4A5.6 5.6 0 0 0 6.8 9.6 4.5 4.5 0 0 0 7 18.5z"/>
-        <path class="an" d="M9.5 14l2 2 3.8-3.8"/><path class="ab" d="M4 4l16 16"/></svg></button>
+        <path class="an" d="M9.5 14l2 2 3.8-3.8"/><path class="ab" d="M4 4l16 16"/>
+        <g class="lauf"><path d="M9.4 12.6a2.7 2.7 0 0 1 4.7-1.6M14.6 13.9a2.7 2.7 0 0 1-4.7 1.6" stroke-width="1.6"/><path d="M14.3 9.6v1.6h-1.6M9.7 17.1v-1.6h1.6" stroke-width="1.4"/></g></svg></button>
   </header>
   <!-- v1.161: die vier Bereiche eines Projekts (Bedienkonzept E2) -->
   <nav class="bereiche" id="bereiche" hidden>
@@ -4857,7 +4896,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.305';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.306';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 03.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -5340,11 +5379,13 @@ function toastSetzen(){
 /* v1.174: Hinweis mit einem Knopf, fünf Sekunden lang antippbar */
 function toastAktion(msg, knopf, fn){
   const t = $('#toast');
-  t.innerHTML = `${esc(msg)} · <button type="button" class="toast-knopf">${esc(knopf)}</button>`;
+  t.innerHTML = `${esc(msg)} · <button type="button" class="toast-knopf">${esc(knopf)}</button><span class="toast-frist" aria-hidden="true"></span>`;   // v1.306 (G6): Frist sichtbar
   t.classList.remove('fehler');
   toastSetzen(); t.classList.add('show', 'aktiv');
   t.querySelector('button').onclick = () => { t.classList.remove('show', 'aktiv'); fn(); };
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show', 'aktiv'), 8000);   // v1.183: mit Handschuhen länger
+  const fr = t.querySelector('.toast-frist');
+  if(fr && fr.animate && !BEWEGUNG_AUS()) fr.animate([{transform:'scaleX(1)'}, {transform:'scaleX(0)'}], {duration:8000, easing:'linear', fill:'forwards'});
 }
 /* v1.259 (Jean): ein Tipp auf den Hinweis nimmt ihn sofort weg */
 $('#toast').addEventListener('click', e => {
@@ -5812,6 +5853,7 @@ function bereicheZeigen(name){
   const za = $('#bereiche [data-b="abschluss"] em');
   let frei = false; try { frei = !(archOffen && archLesen) && !ausgabeSperre(); } catch(e){}
   za.hidden = !frei; za.className = 'ok'; za.textContent = '✓';
+  zaehlerHuepfen();                                  // v1.306 (G10)
 }
 function bereichWechseln(b){
   if(!PROJ) return;
@@ -6033,7 +6075,7 @@ function waehlDialog(titel, text, wahl){
   resetModal(false);
   $('#modalTitle').textContent = titel;
   $('#modalBody').innerHTML = (text ? `<div>${esc(text)}</div>` : '') + '<div style="margin-top:14px">'
-    + wahl.map((w, i) => `<button class="btn ${w.cls || 'ghost'}" data-wahl="${i}"${i ? ' style="margin-top:10px"' : ''}>${esc(w.t)}</button>`).join('')
+    + wahl.map((w, i) => `<button class="btn ${w.cls || 'ghost'}" data-wahl="${i}"${!w.fn || w.cls === 'abbrechen' ? ' data-zu="1"' : ''}${i ? ' style="margin-top:10px"' : ''}>${esc(w.t)}</button>`).join('')   // v1.306: data-zu = Abbrechen (Blatt wegziehen)
     + '</div>';
   $('#modalOk').hidden = true; $('#modalBack').hidden = true;
   $$('#modalBody [data-wahl]').forEach(b => b.onclick = () => {
@@ -7192,11 +7234,13 @@ $('#btnPlanLeitung').onclick = () => $('#btnLeitung').click();      // v1.229
    Zeilen blenden ein. Nur sichtbare Zeilen, nie beim Ziehen. */
 const BEWEGUNG_AUS = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SANFT_SEL = '#boardBody .list-item, #boardBody .row-head';
-const sanftSchluessel = el => el.dataset.ord || (el.dataset.r != null ? 'r' + el.dataset.r : el.dataset.idx != null ? 'i' + el.dataset.idx : null);
-function sanftMessen(){
+const SANFT_CHK = '#checkList > *, #checkFoot';    // v1.306 (G8): Prüfpunkte klappen weich auf
+const sanftSchluessel = el => el.dataset.ord || (el.dataset.r != null ? 'r' + el.dataset.r : el.dataset.idx != null ? 'i' + el.dataset.idx : el.dataset.sk || el.dataset.chkauf || (el.id ? '#' + el.id : null));
+function sanftMessen(sel){
   if(BEWEGUNG_AUS()) return null;
   const mr = bild().getBoundingClientRect(), vorher = new Map();
-  $$(SANFT_SEL).forEach(el => { const k = sanftSchluessel(el), r = el.getBoundingClientRect();
+  vorher.sel = sel || SANFT_SEL;
+  $$(vorher.sel).forEach(el => { const k = sanftSchluessel(el), r = el.getBoundingClientRect();
     if(k && r.bottom > mr.top - 40 && r.top < mr.bottom + 40) vorher.set(k, r.top); });
   return vorher;
 }
@@ -7204,12 +7248,12 @@ function sanftSpielen(vorher, gehoben){
   if(!vorher) return;
   const mr = bild().getBoundingClientRect();
   let n = 0;
-  $$(SANFT_SEL).forEach(el => {
+  $$(vorher.sel || SANFT_SEL).forEach(el => {
     if(n >= 30 || !el.animate) return;
     const k = sanftSchluessel(el), r = el.getBoundingClientRect();
     if(!k || r.bottom < mr.top || r.top > mr.bottom) return;
     const alt = vorher.get(k);
-    if(alt == null){ el.animate([{opacity:0}, {opacity:1}], {duration:200, easing:'ease-out'}); n++; return; }
+    if(alt == null){ el.animate(vorher.sel === SANFT_CHK ? [{opacity:0, transform:'translateY(-8px)'}, {opacity:1, transform:'none'}] : [{opacity:0}, {opacity:1}], {duration:vorher.sel === SANFT_CHK ? 240 : 200, easing:'ease-out'}); n++; return; }
     const d = alt - r.top;
     /* v1.288: die gezogene Zeile setzt sich beim Ablegen ab – Größe und Schatten klingen aus */
     if(gehoben && gehoben.has(k)){
@@ -8230,7 +8274,11 @@ $('#btnPlanWeg').onclick = () => {
 
 ['#btnPlanZus', '#btnPlanWeg', '#btnPlanReihe'].forEach(s => {   // v1.236
   const alt = $(s).onclick;
-  $(s).onclick = e => lageHalten(() => alt(e), 0, true);   // v1.260 sanft
+  $(s).onclick = e => {
+    const los = () => lageHalten(() => alt(e), 0, true);   // v1.260 sanft
+    if(s === '#btnPlanReihe') return los();
+    planVorher(s === '#btnPlanZus' ? 'zus' : 'weg', los);   // v1.306 (E6)
+  };
 });
 /* --- Fertig: von oben nach unten nummerieren, FI decken die Kreise darunter ab --- */
 function bereicheText(nr){
@@ -10389,11 +10437,12 @@ $('#btnSaveOnly').onclick    = () => {
 $('#btnSaveCircuit').onclick = () => {
   const c = draft;                                 // dasselbe Objekt landet in der Liste
   const ez = !messModus() && editIdx != null ? erfassNaechster(PROJ.items[editIdx]) : null;   // v1.221
+  const nrAlt = ($('#title .tnr') || {}).textContent;   // v1.306 (G2): Nummer rollt
   saveCircuitThen(() => {
     if(messModus()) weiterZumKreis(c);
     else if(ez && PROJ.items.includes(ez)) openCircuit(PROJ.items.indexOf(ez));
     else openCircuit(null);
-    const nr = $('#title .tnr'); if(current === 'circuit' && nr) nr.classList.add('neu');   // v1.258
+    const nr = $('#title .tnr'); if(current === 'circuit' && nr){ nr.classList.add('neu'); nrRollen(nrAlt); }   // v1.258, v1.306
   }, true);
 };
 $('#btnDelCircuit').onclick  = () => {
@@ -14237,7 +14286,7 @@ function renderChecks(){
   CHECKS.forEach(g => {
     const items = g.items.filter(it => !it.when || it.when(PROJ));
     if(!items.length) return;
-    h += `<div class="eyebrow">${esc(g.sec)}</div>`;
+    h += `<div class="eyebrow" data-sk="s:${esc(g.sec)}">${esc(g.sec)}</div>`;
     /* v1.281 (Designteam): ein Abschnitt ohne offenen Punkt und ohne Mangel schrumpft
        zu einer Zeile, Antippen klappt ihn auf – die Liste war gut vier Bildschirme lang */
     const offenHier = items.some(it => chkStatus(it) === 'red' || chkZustand(it).includes('z-mangel'));
@@ -14255,7 +14304,7 @@ function renderChecks(){
     items.forEach(it => {
       if(it.text){
         const t = esc(String((PROJ.checks || {})[it.k] || ''));
-        h += `<div class="chk-item ${chkZustand(it)}">
+        h += `<div class="chk-item ${chkZustand(it)}" data-sk="k:${esc(it.k)}">
           <div class="t">${it.opt ? '' : ZST}${esc(it.label)}</div>` +
           (it.mehrzeilig
             ? `<textarea data-chktext="${it.k}" rows="3">${t}</textarea>`
@@ -14267,7 +14316,7 @@ function renderChecks(){
       const {v}  = chkWert(it);
       const cls  = 'seg' + (it.stack ? ' stack' : (it.wrap ? ' wrap' : ''));
       const zz = chkZustand(it);
-      h += `<div class="chk-item ${zz}">
+      h += `<div class="chk-item ${zz}" data-sk="k:${esc(it.k)}">
         <div class="t">${ZST}<span>${esc(it.label)}</span>${zz === 'z-ask' ? '<span class="vs">Vorschlag</span>' : zz.includes('z-mangel') ? '<span class="vs mangel">Mangel</span>' : ''}</div>
         ${it.k === 'bewertung' && v == null && it.sug && it.sug(PROJ)
           ? `<div class="small" style="margin:-2px 0 8px"><span style="color:var(--signal-ink);font-weight:600">Vorschlag:</span> ${esc(((opts.find(o => o[0] === it.sug(PROJ)) || [])[1]) || '')}</div>` : ''}
@@ -14313,7 +14362,7 @@ function chkZumOffenen(){
 const chkAuf = new Set();                          // v1.281: aufgeklappte Abschnitte
 $('#view-checks').addEventListener('click', e => {
   const auf = e.target.closest('[data-chkauf]');
-  if(auf){ chkAuf.add(auf.dataset.chkauf); lageHalten(() => renderChecks(), 0, true); return; }
+  if(auf){ chkAuf.add(auf.dataset.chkauf); lageHalten(() => renderChecks(), 0, sanftMessen(SANFT_CHK) || false); return; }   // v1.306: sanft auch hier
   if(e.target.closest('[data-chkzu]')){ chkZumOffenen(); return; }
   if(e.target.closest('[data-erprobt]')){             // v1.170
     const ok = PROJ.checksOk = PROJ.checksOk || {};
@@ -17151,6 +17200,243 @@ function lagerLiefern(o, mengen, schliessen){
                             {passive: false}));
 /* v1.257: Safari zeigt :active nur, wenn jemand auf Berührungen hört */
 document.addEventListener('touchstart', () => {}, {passive: true});
+/* ==========================================================================
+   v1.306 Bewegungspaket (Bewegungskonzept 03.12.2026, Jean: E6, G2, G3, G6–G10 ja).
+   Alles kurz (0,2–0,3 s), ohne Vibrieren; mit „Bewegung reduzieren“ ganz aus.
+   ========================================================================== */
+const K_WEICH = 'cubic-bezier(.2,.8,.2,1)';
+
+/* G3: in Umschaltern (.seg) gleitet die dunkle Fläche zur neuen Wahl, statt umzuspringen.
+   Viele Umschalter werden beim Tippen neu gezeichnet (Prüfpunkte) – darum wird die Wahl vor
+   dem Klick gemerkt und danach am selben Platz wiedergefunden. Die Fläche ist ein eigenes
+   Element hinter den Knöpfen; Knöpfe und Schrift blenden in derselben Zeit um. */
+document.addEventListener('click', e => {
+  if(BEWEGUNG_AUS()) return;
+  const b = e.target.closest('.seg:not(.wrap):not(.stack) > button');
+  if(!b || b.disabled) return;
+  const seg = b.parentElement, knoepfe = [...seg.children].filter(x => x.tagName === 'BUTTON');
+  const alt = knoepfe.find(x => x.getAttribute('aria-pressed') === 'true');
+  if(!alt || alt === b || alt.classList.contains('vorschlag')) return;
+  const iAlt = knoepfe.indexOf(alt), iNeu = knoepfe.indexOf(b);
+  const farbeAus = getComputedStyle(b).color, farbeAn = getComputedStyle(alt).color;
+  const r = seg.getBoundingClientRect(), mitte = {x: r.left + r.width / 2, y: r.top + r.height / 2};
+  const schluessel = seg.id ? '#' + seg.id : seg.dataset.chk ? `[data-chk="${seg.dataset.chk}"]` : null;
+  requestAnimationFrame(() => {
+    let s = seg.isConnected ? seg : schluessel ? document.querySelector(schluessel) : null;
+    if(!s){ const el = document.elementFromPoint(mitte.x, mitte.y); s = el && el.closest('.seg'); }
+    if(!s) return;
+    const kn = [...s.children].filter(x => x.tagName === 'BUTTON');
+    const neu = kn.find(x => x.getAttribute('aria-pressed') === 'true');
+    if(!neu || kn.indexOf(neu) !== iNeu || !kn[iAlt] || neu.classList.contains('vorschlag')) return;
+    const von = kn[iAlt], sr = s.getBoundingClientRect(), a = von.getBoundingClientRect(), z = neu.getBoundingClientRect();
+    const farbe = getComputedStyle(neu).backgroundColor;
+    const f = document.createElement('i');
+    f.className = 'seg-flaeche';
+    f.style.cssText = `left:${z.left - sr.left - s.clientLeft}px;top:${z.top - sr.top - s.clientTop}px;width:${z.width}px;height:${z.height}px;background:${farbe}`;
+    s.classList.add('seg-gleitet');
+    s.append(f);
+    const dauer = 220;
+    f.animate([{transform:`translateX(${a.left - z.left}px)`, width:a.width + 'px'}, {transform:'none', width:z.width + 'px'}], {duration:dauer, easing:K_WEICH});
+    neu.animate([{color:farbeAus}, {color:getComputedStyle(neu).color}], {duration:dauer, easing:'ease-out'});
+    von.animate([{color:farbeAn}, {color:getComputedStyle(von).color}], {duration:dauer, easing:'ease-out'});
+    setTimeout(() => { f.remove(); s.classList.remove('seg-gleitet'); }, dauer + 20);
+  });
+}, true);
+
+/* G2: nach „Weiter →“ rollt die Kreisnummer im Kopf wie ein Zählwerk auf die neue */
+function nrRollen(alt){
+  const el = $('#title .tnr');
+  if(!el || BEWEGUNG_AUS() || !alt) return;
+  const neu = el.textContent;
+  if(neu === alt) return;
+  const vor = (parseInt(neu, 10) || 0) >= (parseInt(alt, 10) || 0);
+  el.innerHTML = `<span class="tnr-rolle"><span class="tnr-band">${vor ? `<span>${esc(alt)}</span><span>${esc(neu)}</span>` : `<span>${esc(neu)}</span><span>${esc(alt)}</span>`}</span></span>`;
+  const band = el.querySelector('.tnr-band');
+  const anim = band.animate(vor ? [{transform:'translateY(0)'}, {transform:'translateY(-50%)'}] : [{transform:'translateY(-50%)'}, {transform:'translateY(0)'}],
+    {duration:340, easing:'cubic-bezier(.3,1.25,.5,1)', fill:'forwards'});
+  anim.onfinish = () => { if(el.isConnected && el.querySelector('.tnr-band') === band) el.textContent = neu; };
+}
+
+/* G10: ändert sich die Zahl an „Messen“ oder „Prüfpunkte“, hüpft das Abzeichen kurz */
+const zaehlerAlt = new WeakMap();
+let zaehlerProj = null;
+function zaehlerHuepfen(){
+  if(zaehlerProj !== PROJ){ zaehlerProj = PROJ; $$('#bereiche em').forEach(em => zaehlerAlt.set(em, em.hidden ? null : em.textContent)); return; }
+  $$('#bereiche em').forEach(em => {
+    const jetzt = em.hidden ? null : em.textContent, vorher = zaehlerAlt.get(em);
+    zaehlerAlt.set(em, jetzt);
+    if(jetzt == null || jetzt === vorher || BEWEGUNG_AUS() || !em.animate) return;
+    em.animate([{transform:'scale(1)'}, {transform:'scale(1.45)', offset:.35}, {transform:'scale(1)'}], {duration:380, easing:'cubic-bezier(.3,1.6,.5,1)'});
+  });
+}
+
+/* G9: die Wolke zeigt den Abgleich – während Daten hochgehen kreisen zwei Pfeile, danach
+   zeichnet sich der Haken. Erst nach 300 ms (kurze Schreibvorgänge flackern sonst), und nur
+   mit Netz (ohne Netz warten die Schreibvorgänge, die Wolke ist dann durchgestrichen). */
+let abgleichOffen = 0, abgleichT = 0, abgleichSeit = 0;
+window.abgleichLaeuft = p => {
+  if(!p || !p.then) return;
+  abgleichOffen++;
+  if(abgleichOffen === 1){
+    clearTimeout(abgleichT);
+    abgleichT = setTimeout(() => { if(abgleichOffen){ document.body.dataset.abgleich = '1'; abgleichSeit = Date.now(); } }, 300);
+  }
+  const fertig = () => {
+    abgleichOffen = Math.max(0, abgleichOffen - 1);
+    if(abgleichOffen) return;
+    clearTimeout(abgleichT);
+    if(!document.body.dataset.abgleich) return;
+    /* mindestens eine Umdrehung zeigen, dann den Haken zeichnen */
+    setTimeout(() => {
+      if(abgleichOffen) return;
+      delete document.body.dataset.abgleich;
+      const w = $('#btnWolke'); w.classList.remove('fertig'); void w.offsetWidth; w.classList.add('fertig');
+      setTimeout(() => w.classList.remove('fertig'), 500);
+    }, Math.max(0, 700 - (Date.now() - abgleichSeit)));
+  };
+  p.then(fertig, fertig);
+  setTimeout(() => { if(abgleichOffen){ abgleichOffen = 0; delete document.body.dataset.abgleich; } }, 30000);   // hängt etwas: nicht ewig drehen
+};
+
+/* G6: Hinweise mit Knopf zeigen ihre Frist als ablaufenden Balken; nach unten wischen schließt */
+{
+  const t = $('#toast');
+  let y0 = null, dy = 0;
+  t.addEventListener('pointerdown', e => {
+    if(e.target.closest('.toast-knopf') || !t.classList.contains('show')) return;
+    y0 = e.clientY; dy = 0; t.style.transition = 'none';
+  });
+  document.addEventListener('pointermove', e => {
+    if(y0 == null) return;
+    dy = Math.max(0, e.clientY - y0);
+    t.style.transform = `translateY(${dy}px)`; t.style.opacity = String(Math.max(.2, 1 - dy / 120));
+  });
+  const los = () => {
+    if(y0 == null) return;
+    y0 = null; t.style.transition = ''; t.style.transform = ''; t.style.opacity = '';
+    if(dy > 24){ clearTimeout(t._h); t.classList.remove('show', 'aktiv'); }
+  };
+  document.addEventListener('pointerup', los);
+  document.addEventListener('pointercancel', los);
+}
+
+/* G7: Blätter – nach unten ziehen schließt (wie „Abbrechen“; ohne einen solchen Weg federt
+   das Blatt zurück), der Hintergrund blendet beim Schließen aus statt sofort zu verschwinden */
+{
+  const modal = $('#modal'), box = modal.querySelector('.modal-box');
+  /* Schließen: ein Abbild des Blatts gleitet hinaus, das echte ist sofort zu (die Abläufe
+     dahinter – oft öffnet gleich das nächste Blatt – bleiben unverändert) */
+  let letztesBild = null;
+  new MutationObserver(() => {
+    if(!modal.hidden){ letztesBild = null; return; }
+    if(BEWEGUNG_AUS() || !letztesBild) return;
+    const geist = letztesBild; letztesBild = null;
+    document.body.appendChild(geist);
+    const gb = geist.querySelector('.modal-box'), handy = innerWidth <= 700;
+    geist.animate([{backgroundColor:'rgba(8,11,13,.6)'}, {backgroundColor:'rgba(8,11,13,0)'}], {duration:240, easing:'ease-out', fill:'forwards'});
+    gb.animate([{transform:gb.style.transform || 'none', opacity:1}, handy ? {transform:'translateY(100%)', opacity:1} : {transform:'translateY(12px)', opacity:0}],
+      {duration:handy ? 260 : 180, easing:'cubic-bezier(.4,0,.6,1)', fill:'forwards'}).onfinish = () => geist.remove();
+  }).observe(modal, {attributes:true, attributeFilter:['hidden']});
+  /* das Abbild entsteht kurz vor dem Schließen: bei jedem Tipp im Blatt (die Knöpfe schließen
+     es) und beim Ziehen – so trägt es den Inhalt, den man zuletzt sah */
+  const abbild = () => {
+    if(modal.hidden || BEWEGUNG_AUS()) return;
+    /* Kennungen bleiben (die Stilregeln hängen daran); das Abbild steht hinter dem echten
+       Blatt im Dokument, $('#modal') findet weiter das echte, und es liegt darunter */
+    const g = modal.cloneNode(true);
+    g.classList.add('modal-geist'); g.setAttribute('aria-hidden', 'true'); g.hidden = false;
+    g.style.zIndex = '4599'; g.style.pointerEvents = 'none';
+    letztesBild = g;
+  };
+  modal.addEventListener('pointerdown', abbild, true);
+  modal.addEventListener('keydown', abbild, true);
+
+  const abbrechenKnopf = () => {
+    const back = $('#modalBack');
+    if(back && !back.hidden && back.getClientRects().length) return back;
+    return modal.querySelector('#modalBody [data-zu]');
+  };
+  let y0 = null, dy = 0, t0 = 0, zieht = false;
+  const scroller = () => box.classList.contains('lang') ? $('#modalBody') : box;
+  box.addEventListener('touchstart', e => {
+    if(innerWidth > 700 || e.touches.length !== 1 || e.target.closest('input, textarea, select')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); zieht = false;
+  }, {passive:true});
+  box.addEventListener('touchmove', e => {
+    if(y0 == null) return;
+    const d = e.touches[0].clientY - y0;
+    if(!zieht){
+      if(d < 6) { if(d < -6) y0 = null; return; }
+      if(scroller().scrollTop > 0) { y0 = null; return; }   // erst ganz oben zieht man das Blatt
+      zieht = true; box.style.transition = 'none';
+    }
+    e.preventDefault();
+    dy = Math.max(0, d);
+    box.style.transform = `translateY(${dy}px)`;
+    modal.style.backgroundColor = `rgba(8,11,13,${(.6 * Math.max(0, 1 - dy / 400)).toFixed(3)})`;
+  }, {passive:false});
+  const ende = () => {
+    if(y0 == null) return;
+    y0 = null;
+    if(!zieht) return;
+    zieht = false;
+    const schnell = dy / Math.max(1, Date.now() - t0) > .5;
+    const k = abbrechenKnopf();
+    box.style.transition = ''; modal.style.backgroundColor = '';
+    if((dy > 90 || (schnell && dy > 30)) && k){
+      abbild();
+      if(letztesBild) letztesBild.querySelector('.modal-box').style.transform = `translateY(${dy}px)`;
+      box.style.transform = '';
+      k.click();
+      return;
+    }
+    box.style.transform = '';
+    if(dy > 2 && box.animate) box.animate([{transform:`translateY(${dy}px)`}, {transform:'none'}], {duration:220, easing:'cubic-bezier(.3,1.25,.5,1)'});
+  };
+  box.addEventListener('touchend', ende);
+  box.addEventListener('touchcancel', ende);
+}
+
+/* G8: Messwerte im Erfassen (zugeklappt seit v1.226) gehen in der Höhe auf statt aufzuspringen */
+function aufgehen(el, vonH){
+  if(!el || el.hidden || BEWEGUNG_AUS() || !el.animate) return;
+  const h = el.offsetHeight;
+  if(h <= vonH + 4) return;
+  el.animate([{height:vonH + 'px', opacity:.2, overflow:'hidden'}, {height:h + 'px', opacity:1, overflow:'hidden'}], {duration:260, easing:K_WEICH});
+}
+{
+  const klapp = (zu, teil, alt) => () => { const h = $(zu).offsetHeight; alt(); aufgehen($(teil), h); };
+  $('#messZu').onclick = klapp('#messZu', '#messTeil', $('#messZu').onclick);
+  $('#feedMessZu').onclick = klapp('#feedMessZu', '#feedMessTeil', $('#feedMessZu').onclick);
+}
+
+/* E6: Zusammenlegen – die markierten Zeilen gleiten in die erste; Entfernen – die Zeilen
+   klappen zusammen, die übrigen rücken nach (danach wie bisher lageHalten, sanft) */
+let planVorBewegung = false;
+function planVorher(art, weiter){
+  if(BEWEGUNG_AUS() || planVorBewegung) return weiter();
+  const zeilen = $$('#boardBody .ord-zeile.an');
+  const sel = planZeilen().filter(c => ordnenWahl.has(c.cid));
+  if(!zeilen.length) return weiter();
+  if(art === 'zus' && (zeilen.length < 2 || sel.some(c => istFrei(c) || istFiZeile(c) || isSpecial(c)))) return weiter();
+  planVorBewegung = true;
+  const dauer = 200;
+  if(art === 'zus'){
+    const ziel = zeilen[0].getBoundingClientRect();
+    zeilen.slice(1).forEach(z => {
+      const r = z.getBoundingClientRect();
+      z.style.zIndex = '3';
+      z.animate([{transform:'none', opacity:1}, {transform:`translateY(${ziel.top - r.top}px) scale(.97)`, opacity:0}], {duration:dauer, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
+    });
+    zeilen[0].animate([{transform:'none'}, {transform:'scale(1.02)', offset:.7}, {transform:'none'}], {duration:dauer, easing:'ease-out'});
+  } else {
+    zeilen.forEach(z => z.animate([{height:z.offsetHeight + 'px', opacity:1},
+      {height:'0px', opacity:0, paddingTop:'0px', paddingBottom:'0px', marginBottom:'0px', borderTopWidth:'0px', borderBottomWidth:'0px', minHeight:'0px'}],
+      {duration:dauer, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'}));
+  }
+  setTimeout(() => { planVorBewegung = false; weiter(); }, dauer);
+}
+
 lagerLaden();
 ablageLaden().catch(() => { archBereit = true; if(archLoeser) archLoeser(ARCH); });
 fotosUmziehen().catch(() => {});      // Altfotos aus dem localStorage in den Bildspeicher
