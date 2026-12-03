@@ -659,12 +659,17 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   (v1.258) wird beim Wischen per Inline-`animation:none` an der Ansicht unterdrückt (in `go`, nur bei
   wechselnder Ansicht). Vorher eine `:has(.view.abgang)`-Regel – sie fiel beim Aufräumen weg, das
   Einblenden startete nachträglich. Prüfung `t308.mjs` (Deckkraft je Bild nach dem Wechsel).
+- **v1.309 Reihen-Lineal (E5, Jean 1 A / 2–4 wie empfohlen):** `reihenLineal(plan, r)` in jeder Überschrift
+  der Planliste (`ordnenZeigen`): „n / 12 TE“ und zwölf Kästchen `.rk-l i` (`fi`, `bel`, `frei`; `ueber` = gelber
+  Rand am letzten, wenn ein Gerät über das Reihenende reicht). Nur zum Ansehen. Geänderte Kästchen gleiten von der
+  alten Farbe (`linealStand` je Projekt, `--von`/`--von-sh`, `rlWechsel`). Das große Lineal beim Ziehen bleibt.
+  Prüfung `t309.mjs`.
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.308, 03.12.2026)
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.309, 03.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
-  Danach E5 (Reihen-Lineal in den Überschriften) vorlegen, später G4, G5, G11–G14.
+  E5 umgesetzt (v1.309, am Gerät ansehen); später G4, G5, G11–G14 vorlegen.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
 - **Ziehen (v1.288, Einrasten v1.291):** Halten/Anheben/Federn/Ablegen/Einrasten am iPhone ansehen – Werte (Größe, Federn, 250 ms) nach Gefühl nachstellen.
