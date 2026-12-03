@@ -624,9 +624,43 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
 - **Konzept** (Artifact „E-Assistent Bewegungskonzept“, https://claude.ai/artifact/7KceGoAUWmtG6Xa3D4cZDB):
   E1 ganz ausweichen beim Kreuzen, E2/E3 freier Block bleibt gleich hoch + Reihen-Lineal + seitlich
   schieben für freie TE davor (ohne Einrasten), E4 Griff 180 ms mit Ring + Zeile lange drücken; Katalog
-  E5–E6, G1–G14. **Wartet auf Jeans Entscheidung** – nichts davon ist umgesetzt.
+  E5–E6, G1–G14. Jean (03.12.2026): alles ja, Frage 5 wie empfohlen (E5 nach E2 vorlegen, G4, G5, G11–G14
+  nach dem ersten Paket), dazu: **freie TE beim Ziehen einzeln anwählbar**, den Block nicht als Ganzes
+  überspringen – darum bleiben die TE-Stufen; seitliches Schieben (Konzept E2) entfällt.
+- **v1.305 Ziehen:** `davor(el, L, nach)` – Nachbarn weichen ganz aus, sobald gekreuzt (Schwelle `unter` wie
+  v1.293), 200 ms; freie Blöcke (`freiEl`) gelten erst an ihrer Kante als gekreuzt. Im Block (`freiJetzt`)
+  bleibt verschoben, was zwischen Herkunft und Block liegt (vorher glitt alles zurück). `rasten` (v1.291)
+  entfällt, die Zeile folgt immer dem Finger. `naehe()` öffnet weiter in der Nähe, aber weich: die übrigen
+  Zeilen gleiten per WAAPI `composite:'add'` von der alten Bildschirmlage (240 ms), der Block per `clip-path`.
+  Lineal `.reihen-lineal` (fest, oben; Finger im oberen Teil → unten), `linealMalen` aus `gedacht(w)`.
+  `GRIFF_HALTEN` 180 ms mit Ring (`.griff-laedt`, `@property --halt`), `ZEILE_HALTEN` 400 ms auf der ganzen
+  Zeile (nicht auf `.ord-wahl`/Knöpfen); `ordnenKlickSperre` verhindert, dass das Loslassen den Kreis öffnet.
+  Bekannt (Modell seit v1.243): zieht man eine Zeile aus Reihe 1 in den freien Block am Anfang von Reihe 2,
+  heißt die erste Stufe „12 · Reihe 1“ – ohne die gezogene Zeile rückt der Block um eine TE vor.
+  Prüfung `z305.mjs` (Anzeige = Ergebnis, Ziel nie rückwärts, Zeile ohne Sprung, Nachbarn < 30 px je Bild,
+  langes Drücken, kurzer Tipp öffnet; auch mit CPU ÷ 4). Startzeile nicht in die Randzone legen.
+- **v1.306 Bewegungspaket:** G3 `.seg-flaeche` (Klick in der Einfangphase merkt die alte Wahl, findet den
+  Umschalter nach dem Neuzeichnen über `id`/`data-chk` wieder; nicht bei `.wrap`/`.stack`/Vorschlag); G2
+  `nrRollen`; G10 `zaehlerHuepfen` (am Ende von `bereicheZeigen`, nicht beim Projektwechsel); G9
+  `abgleichLaeuft` umhüllt `FB.fn.set` (Pfeile `.lauf` erst nach 300 ms, nur mit Netz, höchstens 30 s);
+  G6 `.toast-frist` + Wischen; G7 Abbild `.modal-geist` (beim Tippen ins Blatt geklont, Kennungen bleiben,
+  z-index 4599) gleitet beim Schließen hinaus, Griff und Wegziehen auf dem iPhone – schließt nur über
+  `#modalBack` oder `[data-zu]` (waehlDialog: Wahl ohne `fn` bzw. `abbrechen`), sonst federt es zurück;
+  G8 `aufgehen` für `#messTeil`/`#feedMessTeil`, Prüfpunkte über `sanftMessen(SANFT_CHK)` mit `data-sk`;
+  E6 `planVorher` vor Zusammenlegen/Entfernen (200 ms). Prüfung `t306.mjs`.
+- **v1.307 Seitenwechsel (G1):** `abgangHalten` (in `go` vor dem Umschalten) hält die alte Ansicht als festes
+  Bild (`.view.abgang`, Leiste per transform gegen das Rollen), `abgangSpielen` am Ende von `go`: zurück →
+  Bild gleitet nach rechts; vorwärts → Bild rückt nach links und wird von rechts beschnitten, Schattenkante
+  `.abgang-kante`. Richtung `wechselRichtung`: Reiter, sonst Tiefe, sonst `push`. Nicht im Zweispalten-
+  Layout, bei offenem Blatt, für Vorschau/Kamera/SAM; zwei `go` im selben Takt → nur das erste
+  (`abgangFrisch`). Tests, die gleich nach `go` messen, sehen das Bild 0,3 s lang mit (Überlaufprüfung:
+  „raus: … Fertig“ ist das Bild). Prüfung `t307.mjs`.
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.303, 30.10.2026)
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.307, 03.12.2026)
+
+- **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
+  Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
+  Danach E5 (Reihen-Lineal in den Überschriften) vorlegen, später G4, G5, G11–G14.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
 - **Ziehen (v1.288, Einrasten v1.291):** Halten/Anheben/Federn/Ablegen/Einrasten am iPhone ansehen – Werte (Größe, Federn, 250 ms) nach Gefühl nachstellen.
