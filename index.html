@@ -10,6 +10,10 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.307 03.12.2026 Seitenwechsel mit Richtung (Bewegungskonzept G1, Jean: ja, einzeln): vorwaerts schiebt
+                    sich die neue Ansicht von rechts ueber die alte, zurueck gleitet die alte nach rechts
+                    hinaus; zwischen den Bereichen nach der Lage des Reiters. Bewegt wird nur ein Bild der
+                    alten Ansicht, die neue steht sofort fest (Fussleiste bleibt unten).
   v1.306 03.12.2026 Bewegungspaket (Bewegungskonzept, Jean: ja): Umschalter – die dunkle Flaeche gleitet
                     zur neuen Wahl; nach "Weiter" rollt die Kreisnummer im Kopf; Zaehler an Messen und
                     Pruefpunkte huepfen, wenn sich die Zahl aendert; die Wolke zeigt den Abgleich (Pfeile
@@ -3555,6 +3559,13 @@ body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
   #toast{transition:opacity .2s}
 }
 
+/* ---------- v1.307 Seitenwechsel mit Richtung (G1) ---------- */
+.view.abgang{display:flex!important;flex-direction:column;position:fixed;z-index:35;overflow:hidden;pointer-events:none;
+  background:var(--enclosure);box-sizing:border-box;animation:none}
+.abgang-kante{position:fixed;z-index:36;width:0;pointer-events:none;box-shadow:-6px 0 18px 2px rgba(0,0,0,.2)}
+/* die neue Ansicht blendet beim Seitenwechsel nicht zusätzlich über (v1.258) – das Bild darüber genügt */
+body:has(.view.abgang) .view.active{animation:none}
+
 @media (prefers-color-scheme:dark){
   /* v1.285 (Designteam Dunkelmodus, Jean: „das Grün ist zu stechend, andere Dinge treten
      in den Hintergrund“; Variante A „Grün gedämpft“): das Logogrün trug hier sieben Rollen
@@ -4896,7 +4907,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.306';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.307';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 03.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -5930,6 +5941,75 @@ const LAGE_ANSICHTEN = new Set(['home','board','checks','finish','archive','lage
 const bildLagen = {};
 const lageSchluessel = n => n + '|' + (PROJ ? PROJ.id || '' : '') + (n === 'settings' ? '|' + setSeite : '');
 let boardMarke = null;                              // v1.223: zuletzt bearbeiteter Kreis, beim Zurück hervorheben
+/* v1.307 (Bewegungskonzept G1, Jean: ja, einzeln): Seitenwechsel mit Richtung. Vorwärts schiebt
+   sich die neue Ansicht von rechts über die alte, zurück gleitet die alte nach rechts hinaus –
+   wie überall auf dem iPhone; zwischen den Bereichen nach der Lage des Reiters.
+   Bewegt wird nie die neue Ansicht (Fußleiste, v1.107–v1.124/v1.258), sondern die alte: sie
+   bleibt für 0,3 s als festes, nicht antippbares Bild über bzw. unter dem Inhalt stehen. */
+const WECHSEL_OHNE = new Set(['sheets', 'kamprobe', 'sam', 'samprobe', 'training']);
+let abgang = null, abgangFrisch = false;
+function wechselRichtung(von, nach, push){
+  const reiter = n => n === 'board' ? (messModus() ? 1 : 0) : n === 'checks' ? 2 : n === 'finish' ? 3 : -1;
+  const a = reiter(von), b = reiter(nach);
+  if(PROJ && a >= 0 && b >= 0 && a !== b) return b > a ? 'vor' : 'zurueck';
+  /* sonst nach der Tiefe: viele Wege setzen den Stapel neu (go(…, false)), auch vorwärts */
+  const t = n => n === 'home' ? 0 : ['circuit', 'feed', 'material', 'samliste', 'lagerart', 'lagerbest', 'lagerein'].includes(n) ? 2
+    : n === 'new' ? (projEdit ? 2 : 1) : 1;
+  if(t(von) !== t(nach)) return t(nach) > t(von) ? 'vor' : 'zurueck';
+  return push ? 'vor' : 'zurueck';
+}
+function abgangFertig(){
+  if(!abgang) return;
+  const {v, bar, anims, kante} = abgang;
+  abgang = null;
+  anims.forEach(a => { try { a.cancel(); } catch(e){} });
+  if(kante) kante.remove();
+  v.classList.remove('abgang'); v.style.cssText = ''; v.scrollTop = 0;
+  if(bar) bar.style.transform = '';
+}
+function abgangHalten(von, nach, push){
+  /* zwei Wechsel im selben Augenblick (go('board') und gleich openCircuit): nur der erste zählt */
+  if(abgangFrisch) return null;
+  if(abgang) abgangFertig();
+  if(BEWEGUNG_AUS() || von === nach || WECHSEL_OHNE.has(von) || WECHSEL_OHNE.has(nach)) return null;
+  if($('.app').classList.contains('split') || !$('#modal').hidden) return null;
+  const v = $('#view-' + von);
+  if(!v || !v.classList.contains('active') || !v.animate) return null;
+  if(document.activeElement && v.contains(document.activeElement)) document.activeElement.blur();
+  const m = bild(), mr = m.getBoundingClientRect(), ar = $('.app').getBoundingClientRect(), vr = v.getBoundingClientRect();
+  const pad = vr.left - ar.left, unten = ar.bottom, oben = mr.top;
+  const sc = Math.max(0, oben + parseFloat(getComputedStyle(m).paddingTop || 0) - vr.top);
+  v.classList.add('abgang');
+  v.style.cssText = `top:${oben}px;left:${ar.left}px;width:${ar.width}px;height:${unten - oben}px;padding:${getComputedStyle(m).paddingTop} ${pad}px 0`;
+  v.scrollTop = sc;
+  const bar = [...v.children].find(x => x.classList.contains('actionbar'));
+  if(bar && sc) bar.style.transform = `translateY(${v.scrollTop}px)`;   // die Leiste rollte sonst mit
+  abgangFrisch = true; setTimeout(() => { abgangFrisch = false; });
+  return {v, bar, anims:[], kante:null, richtung:wechselRichtung(von, nach, push), breite:ar.width, ar};
+}
+function abgangSpielen(a){
+  if(!a || abgang) return;
+  abgang = a;
+  const dauer = 320, k = 'cubic-bezier(.2,.8,.2,1)';
+  if(a.richtung === 'zurueck'){
+    a.v.style.zIndex = '35'; a.v.style.boxShadow = '-8px 0 20px rgba(0,0,0,.18)';
+    a.anims.push(a.v.animate([{transform:'none'}, {transform:'translateX(100%)'}], {duration:dauer, easing:k, fill:'forwards'}));
+  } else {
+    /* die neue Ansicht liegt fest darunter; die alte rückt nach links und gibt von rechts her
+       den Blick frei – mit einer Schattenkante sieht das aus wie ein hereingeschobenes Blatt */
+    a.v.style.zIndex = '35';
+    a.anims.push(a.v.animate([{transform:'none', clipPath:'inset(0 0 0 0)', filter:'brightness(1)'},
+      {transform:'translateX(-30%)', clipPath:'inset(0 70% 0 0)', filter:'brightness(.9)'}], {duration:dauer, easing:k, fill:'forwards'}));
+    const kante = document.createElement('i');
+    kante.className = 'abgang-kante';
+    kante.style.cssText = `top:${a.v.style.top};height:${a.v.style.height};left:${a.ar.left}px`;
+    document.body.appendChild(kante);
+    a.kante = kante;
+    a.anims.push(kante.animate([{transform:`translateX(${a.breite}px)`}, {transform:'translateX(0)'}], {duration:dauer, easing:k, fill:'forwards'}));
+  }
+  a.anims[0].onfinish = () => { if(abgang === a) abgangFertig(); };
+  setTimeout(() => { if(abgang === a) abgangFertig(); }, dauer + 200);   // falls die Animation hängt
+}
 function go(name, push = true){
   if(archOffen && archVorher && !PROJECT_VIEWS.includes(name) && !(name === 'new' && projEdit)){
     if(!push) stack.push(name);                      // Zurück hat schon herausgenommen – bei "Weiter bearbeiten" bleibt es
@@ -5952,6 +6032,7 @@ function go(name, push = true){
     $('#sheets').scrollLeft = 0;
     $('#sheetPaper').innerHTML = '';
   }
+  const wechsel = abgangHalten(vorherAnsicht, name, push);   // v1.307 (G1)
   current = name;
   if(name !== 'sam') samNaechstZeigen(false);      // v1.125
   /* Ein zum Ansehen geöffneter Ablage-Eintrag wird beim Verlassen der
@@ -6015,6 +6096,7 @@ function go(name, push = true){
   bereicheZeigen(name);                            // v1.161
   try { if(SAM_LESER.zustand) samStandSetzen(SAM_LESER.zustand, SAM_LESER.fehlerText); } catch(e){}   // v1.176
   schutzMerken(name);                              // v1.159: Stand für die Rückfrage beim Verlassen
+  abgangSpielen(wechsel);                          // v1.307
 }
 $('#btnZahnrad').innerHTML = GEAR_SVG;
 $('#btnZahnrad').onclick = () => { setSeite = 'start'; go('settings'); };
