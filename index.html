@@ -10,6 +10,11 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.315 04.12.2026 Lineal beim Ziehen in der Bereichsleiste (Jean: sprang zwischen oben und unten, unruhig):
+                    solange eine Zeile gezogen wird, steht das Lineal fest an der Stelle von Erfassen /
+                    Messen / Pruefpunkte / Abschluss, flach und dunkel wie die Leiste. Beim Loslassen ist
+                    die Leiste wieder da. Nichts rueckt, die Liste wird nicht mehr verdeckt. iPad quer:
+                    nur ueber der Liste, der Rest der Leiste gedimmt.
   v1.314 04.12.2026 Weitere Bewegungen fuer die Grafik (Jean: 1-4 umbauen): Lichtstreif im Startbild,
                     Scanlinie beim Lesen mit SAM, Aufleuchten einer Zeile oder Karte und der Kreisnummer
                     im Kopf laufen jetzt nur ueber Verschieben und Deckkraft – genau dann, wenn die App
@@ -3590,6 +3595,19 @@ input.ungueltig{border-color:var(--fault)!important;color:var(--fault)}   /* v1.
 .reihen-lineal .rl-te i.frei{background:transparent;box-shadow:inset 0 0 0 1.5px var(--field-border)}
 .reihen-lineal .rl-te i.ziel{background:var(--pe);box-shadow:none}
 @media (prefers-reduced-motion:reduce){.reihen-lineal{transition:none}}
+/* v1.315 (Jean: das Lineal sprang zwischen oben und unten): beim Ziehen steht es fest in der
+   Bereichsleiste – die kann dann ohnehin niemand antippen. Gleiche Höhe wie die Leiste (nichts
+   rückt), dunkel wie sie; nur Deckkraft blendet über. */
+.bereiche > button, .bereiche > .b-gleiter{transition:opacity 150ms ease-out}
+.bereiche.lineal-an > button, .bereiche.lineal-an > .b-gleiter{opacity:.25;pointer-events:none}
+.reihen-lineal.in-leiste{position:absolute;top:0;bottom:0;z-index:2;background:var(--bar);border:0;border-radius:0;
+  box-shadow:none;padding:6px 12px 0;transform:none;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.reihen-lineal.in-leiste .rl-kopf{font-size:11px;color:#96A088;margin:0}
+.reihen-lineal.in-leiste .rl-nr{font-size:13px;color:#fff}
+.reihen-lineal.in-leiste .rl-te i{height:18px;background:rgba(255,255,255,.26)}
+.reihen-lineal.in-leiste .rl-te i.fi{background:#E6E9DF}
+.reihen-lineal.in-leiste .rl-te i.frei{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.34)}
+.reihen-lineal.in-leiste .rl-te i.ziel{background:var(--brand);box-shadow:none}
 
 /* ---------- v1.306 Bewegungspaket (E6, G2, G3, G6–G10) ---------- */
 /* G3: gleitende Fläche im Umschalter (nur während des Gleitens) */
@@ -5015,7 +5033,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.314';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.315';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 04.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -8151,11 +8169,21 @@ function ordnenZiehen(zeile, e, leerBund){
      belegt grau, FI dunkler, frei schraffiert, grün, wo die gezogene Zeile landet. Es steht oben
      über der Liste und weicht nach unten aus, wenn der Finger oben ist. */
   const lineal = istFrei(selbst) ? null : document.createElement('div');
+  const leiste = (() => { const n = $('#bereiche'); return n && !n.hidden && n.offsetHeight ? n : null; })();
   if(lineal){
     lineal.className = 'reihen-lineal';
     lineal.setAttribute('aria-hidden', 'true');
     lineal.innerHTML = `<div class="rl-kopf"><span class="rl-r"></span><b class="rl-nr"></b></div><div class="rl-te">${'<i></i>'.repeat(ROW_SIZE)}</div>`;
-    document.body.appendChild(lineal);
+    /* v1.315 (Jean): fest in der Bereichsleiste statt oben/unten über der Liste; ohne Leiste wie bisher */
+    if(leiste){
+      lineal.classList.add('in-leiste');
+      const lb = leiste.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const nurListe = !!$('.app.split');          // iPad quer: nur über der Listenspalte
+      lineal.style.left = (nurListe ? Math.max(0, b.left - lb.left) : 0) + 'px';
+      lineal.style.width = (nurListe ? Math.min(b.width, lb.width) : lb.width) + 'px';
+      leiste.appendChild(lineal);
+      requestAnimationFrame(() => { lineal.classList.add('an'); leiste.classList.add('lineal-an'); });
+    } else document.body.appendChild(lineal);
   }
   const linealMalen = (plan, p) => {
     if(!lineal || !p) return;
@@ -8169,7 +8197,7 @@ function ordnenZiehen(zeile, e, leerBund){
   };
   let linealUnten = null;
   const linealSetzen = () => {
-    if(!lineal) return;
+    if(!lineal || leiste) return;
     const k = kanten(), b = box.getBoundingClientRect();
     const unten = y < k.oben + (k.unten - k.oben) * 0.4;
     lineal.style.left = (b.left + 4) + 'px'; lineal.style.width = Math.max(200, b.width - 8) + 'px';
@@ -8356,7 +8384,7 @@ function ordnenZiehen(zeile, e, leerBund){
   malen();
   const ende = () => {
     ordnenKlickSperre = Date.now() + 400;            // v1.305: das Loslassen öffnet keinen Kreis
-    if(lineal){ lineal.classList.remove('an'); setTimeout(() => lineal.remove(), 200); }
+    if(lineal){ lineal.classList.remove('an'); if(leiste) leiste.classList.remove('lineal-an'); setTimeout(() => lineal.remove(), 200); }
     cancelAnimationFrame(lauf);
     if(rafMalen){ cancelAnimationFrame(rafMalen); rafMalen = 0; }
     malen();

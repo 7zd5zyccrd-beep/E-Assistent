@@ -717,7 +717,13 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   (`#title .tnr.neu::before` grüne Fläche über Deckkraft, nur die Schriftfarbe direkt). Prüfung `t314.mjs`.
   Damit läuft auf dem Hauptprozessor nur noch, was kurz nach einem Tipp bei ruhiger App läuft (Liste in v1.313).
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.314, 04.12.2026)
+- **v1.315 Lineal in der Bereichsleiste (Jean: sprang zwischen oben und unten; 1–4 wie empfohlen):** beim Ziehen
+  hängt `ordnenZiehen` das Lineal (`.reihen-lineal.in-leiste`) in `#bereiche` (absolut, gleiche Höhe, Grund
+  `--bar`, Kästchen hell/FI weiß/Ziel `--brand`), `.bereiche.lineal-an` dimmt die Bereiche auf .25 (nur Deckkraft).
+  iPad quer (`.app.split`): nur über der Listenspalte. Ohne sichtbare Leiste das alte Verhalten (`linealSetzen`
+  oben/unten). Prüfung `t315.mjs`.
+
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.315, 04.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
@@ -726,6 +732,7 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   v1.312: weniger Hinweise – fehlt irgendwo eine Rückmeldung?
   v1.313: Wischen zwischen den Ansichten und Foto schließen ruckelfrei? Auch im Stromsparmodus (dort nur 30 Bilder/s).
   v1.314: Startbild, SAM-Linie, Aufleuchten, Kreisnummer ruhig?
+  v1.315: Lineal in der Bereichsleiste beim Ziehen – lesbar, ruhig?
   Damit ist das Bewegungskonzept (E1–E6, G1–G14) umgesetzt.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
