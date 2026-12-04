@@ -758,7 +758,7 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
 
 ## Offen – von Jean noch am Gerät zu prüfen (Stand v1.319, 04.12.2026)
 
-- **v1.317/v1.318 Raster:** Ziehen über freie TE, Einfügen mit Nachrücken, „Kein Platz“, Gruppe, neue Reihe am iPhone.
+- **v1.317–v1.319 Raster:** von Jean am iPhone bestätigt (04.12.2026): „keine Mängel, lief alles flüssig“.
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
