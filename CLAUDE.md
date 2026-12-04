@@ -723,7 +723,7 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   iPad quer (`.app.split`): nur über der Listenspalte. Ohne sichtbare Leiste das alte Verhalten (`linealSetzen`
   oben/unten). Prüfung `t315.mjs`.
   v1.316 (Jean: unten zu knapp): senkrecht nach Augenmaß mittig (`padding:0 12px 4px` – Großbuchstaben sitzen
-  tiefer als ihre Zeile). Lineal sonst von Jean bestätigt: „funktioniert optimal, Position super“ (04.12.2026).
+  tiefer als ihre Zeile). Von Jean bestätigt: „funktioniert optimal, Position super“, Mitte „so lassen“ (04.12.2026).
 
 ## Offen – von Jean noch am Gerät zu prüfen (Stand v1.316, 04.12.2026)
 
