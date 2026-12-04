@@ -664,12 +664,23 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   Rand am letzten, wenn ein Gerät über das Reihenende reicht). Nur zum Ansehen. Geänderte Kästchen gleiten von der
   alten Farbe (`linealStand` je Projekt, `--von`/`--von-sh`, `rlWechsel`). Das große Lineal beim Ziehen bleibt.
   Prüfung `t309.mjs`.
+- **v1.310 Ziehen in freie TE (Jean 04.12.2026: in einer leeren Reihe nicht positionierbar; 1–3 wie empfohlen):**
+  `freiEinsetzenListe` baut die Reihenfolge aus Nummern neu (`freiLage`: Anfang/Breite des Blocks ohne die gezogene
+  Zeile) – alle Nummern bleiben fest, nur die Herkunftsreihe rückt zusammen und hält hinten frei; Lücken werden
+  freie Zeilen (in der Reihe fest, bis zum Reihenende Rest, `amEnde` hinten). Freie TE hinter dem letzten Kreis bleiben
+  nur, wenn sie vorher schon dort standen. Kein `leereReihenHalten` im freien Weg (außer Gruppe `BUND`). Beim Ziehen
+  vorläufige Bereiche `tmp` (`.ord-tmp`): offene TE der letzten Reihe (Rest) und die neue Reihe (12 TE) unter
+  „Reihe n (neu)“; `ordnenUebernehmen`/`ordnenZeigen` werfen `tmp` weg. `wohin`: unter einer Überschrift vor einem
+  freien Block, genau an seinem Anfang (`amBlock`) oder an `tmp` → in den Block (davor erste, dahinter letzte TE).
+  Zwischen Kreisen unverändert (Jean 2). `naehe` +2 px, sonst klappte der letzte Block am Listenende zu.
+  Prüfung `t310.mjs` (10 Fälle, Ziel per Schrittsuche `ziehBis` in `leer3.mjs`, Ziele außerhalb der Randzone),
+  `t310b.mjs` (allein in der letzten Reihe verschieben), `t310c.mjs` (Gruppe, Bild).
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.309, 03.12.2026)
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.310, 04.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
-  E5 umgesetzt (v1.309, am Gerät ansehen); später G4, G5, G11–G14 vorlegen.
+  E5 umgesetzt (v1.309, am Gerät ansehen); v1.310 Ziehen in freie TE/leere Reihen am Gerät ausprobieren.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
 - **Ziehen (v1.288, Einrasten v1.291):** Halten/Anheben/Federn/Ablegen/Einrasten am iPhone ansehen – Werte (Größe, Federn, 250 ms) nach Gefühl nachstellen.

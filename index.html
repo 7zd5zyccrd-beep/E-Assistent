@@ -10,6 +10,11 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.310 04.12.2026 Ziehen in freie TE (Jean: in einer leeren Reihe liess sich ein Kreis nicht positionieren,
+                    er blieb am Anfang): jede TE eines freien Bereichs ist eine Stufe, auch die letzte, und
+                    beim Ablegen bleiben alle Nummern fest – die Reihen dahinter verrutschen nicht mehr, die
+                    Reihe, aus der der Kreis kommt, rueckt zusammen und haelt hinten frei. Beim Ziehen stehen
+                    auch die offenen TE am Ende der letzten Reihe und die neue Reihe als freie Bereiche da.
   v1.309 03.12.2026 Reihen-Lineal (Bewegungskonzept E5, Jean: alles wie empfohlen): jede Reihenueberschrift
                     der Planliste zeigt rechts zwoelf Kaestchen und die belegten TE – FI dunkel, Geraete
                     grau, frei als Umriss, Geraet ueber das Reihenende mit gelbem Rand. Aenderungen
@@ -3583,6 +3588,11 @@ body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
 @keyframes rlWechsel{from{background:var(--von);box-shadow:var(--von-sh)}}
 #boardBody .row-head.neu .rk-l,#boardBody .row-head.neu .rk-z{display:none}
 
+/* ---------- v1.310 vorläufige freie Bereiche beim Ziehen ---------- */
+#boardBody .ord-zeile.ord-tmp .ord-wahl,#boardBody .ord-zeile.ord-tmp .ord-griff{visibility:hidden}
+#boardBody .ord-zeile.ord-tmp{animation:tmpEin 200ms var(--k-std)}
+@keyframes tmpEin{from{opacity:0}}
+
 @media (prefers-color-scheme:dark){
   /* v1.285 (Designteam Dunkelmodus, Jean: „das Grün ist zu stechend, andere Dinge treten
      in den Hintergrund“; Variante A „Grün gedämpft“): das Logogrün trug hier sieben Rollen
@@ -4924,8 +4934,8 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.309';                    // siehe Änderungsliste im Dateikopf
-const BUILD        = VERSION + ' · 03.12.2026';
+const VERSION      = 'v1.310';                    // siehe Änderungsliste im Dateikopf
+const BUILD        = VERSION + ' · 04.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
 const DAUER_WARN   = 100;                        // zu lang: unplausibel im Protokoll
@@ -7512,6 +7522,7 @@ function reihenLineal(plan, r){
   return `<b class="rk-z">${bel} / ${ROW_SIZE} TE</b><span class="rk-l" aria-label="${bel} von ${ROW_SIZE} TE belegt">${h}</span>`;
 }
 function ordnenZeigen(){
+  if(PROJ.items.some(it => it.tmp)) PROJ.items = PROJ.items.filter(it => !it.tmp);   // v1.310: nie stehen lassen
   if(nummernAnwenden()) saveProj();                 // v1.219: Nummern folgen der Liste
   const box = $('#boardBody');
   /* v1.225 (Prüfung, Punkt 17): ein Gerät über das Reihenende (E-Herd auf 12–14)
@@ -7775,7 +7786,6 @@ function ordnenZiehen(zeile, e, leerBund){
     const sb = planZeilen().find(c => c.cid === zeile.dataset.ord);
     ziehLeer = leerBund || (sb && !istFrei(sb) ? leereReihen([sb]) : null);   // v1.248
   }
-  const origNr = new Map(nummernPlan().map(q => [q.c, q.no]));   // v1.252: Nummern vor dem Ziehen
   /* v1.247 (Jean): auch in Reihen, die es noch nicht gibt – unter der letzten Reihe
      steht beim Ziehen „Reihe n (neu)“; darunter losgelassen beginnt die Zeile sie */
   let neuR = 0;
@@ -7790,6 +7800,25 @@ function ordnenZiehen(zeile, e, leerBund){
       const k = document.createElement('div');
       k.className = 'row-head neu'; k.dataset.r = String(neuR); k.textContent = `Reihe ${neuR} (neu)`;
       zeilen[zeilen.length - 1].after(k);
+      /* v1.310 (Jean: in einer leeren Reihe ließ sich ein Kreis nicht positionieren, er blieb am
+         Anfang): beim Ziehen stehen auch die offenen TE hinter dem letzten Eintrag und die neue
+         Reihe als freie Bereiche mit Stufen da. Sie sind vorläufig (tmp) und verschwinden beim
+         Ablegen; was in ihnen abgelegt wird, bekommt echte freie TE davor. */
+      const P = nummernPlan().filter(q => q.te > 0), endNo = P.length ? P[P.length - 1].bis : 0;
+      const offenTe = endNo % ROW_SIZE ? ROW_SIZE - endNo % ROW_SIZE : 0;
+      const t1 = offenTe ? Object.assign(freiNeu(1, true), {tmp:true, no:String(endNo + 1)}) : null;
+      const t2 = Object.assign(freiNeu(ROW_SIZE), {tmp:true, no:String(endNo + offenTe + 1)});
+      const pz = planZeilen(), letzt = pz[pz.length - 1];
+      PROJ.items.splice(PROJ.items.indexOf(letzt) + 1, 0, ...[t1, t2].filter(Boolean));
+      const tmpZeile = (t, n, text) => {
+        const d = document.createElement('div');
+        d.className = 'list-item ord-zeile ord-frei ord-tmp'; d.dataset.ord = t.cid;
+        d.innerHTML = `<span class="ord-wahl" aria-hidden="true"></span><span class="no">${esc(n > 1 ? `${t.no}–${+t.no + n - 1}` : t.no)}</span>`
+          + `<span class="body"><span class="t">frei</span><span class="s">${esc(text)}</span></span><span class="ord-griff" aria-hidden="true">≡</span>`;
+        return d;
+      };
+      if(t1){ const d = tmpZeile(t1, offenTe, `${offenTe} TE · bis Reihenende`); k.before(d); zeilen.push(d); }
+      const d2 = tmpZeile(t2, ROW_SIZE, `${ROW_SIZE} TE`); k.after(d2); zeilen.push(d2);
     }
   }
   /* v1.234 (Jean): über freiem Platz wird in TE-Stufen gezogen – der Block wird
@@ -7804,8 +7833,8 @@ function ordnenZiehen(zeile, e, leerBund){
   const freiW = new Map();                           // Index → Breite des freien Blocks beim Ziehen (v1.243)
   if(!istFrei(selbst)) zeilen.forEach((z, i) => {
     if(i === von || !z.classList.contains('ord-frei')) return;
-    const f = zc.get(z.dataset.ord), w = f ? freiBreiteOhne(planZeilen(), selbst, f) : 0;
-    if(f && w >= 1) freiW.set(i, {f, w});
+    const f = zc.get(z.dataset.ord), lg = f ? freiLage(planZeilen(), selbst, f) : null;   // v1.310
+    if(lg && lg.w >= 1) freiW.set(i, {f, w:lg.w, a:lg.a});
   });
   let ausgleich = 0;                                 // v1.240: beim Loslassen wieder abziehen
   const g0 = e.clientY - zeile.getBoundingClientRect().top;   // Griffpunkt in der Zeile
@@ -7847,15 +7876,15 @@ function ordnenZiehen(zeile, e, leerBund){
   const imFrei = () => {
     if(istFrei(selbst)) return null;
     const te = Math.max(1, parseInt(selbst.te, 10) || 1);
-    for(const [i, {f, w}] of freiW){
+    for(const [i, {f, w, a}] of freiW){
       if(mitteJetzt < lagen[i].top || mitteJetzt >= lagen[i].top + lagen[i].h) continue;
       const kmax = Math.max(0, w - te);
       /* v1.243: jede TE ein Streifen – Finger auf Streifen k, so weit die Zeile passt;
          v1.292: gezählt im Innern des Blocks (ohne den Rand oben und unten) */
       const pd = offen.has(i) ? freiRand : 0, iTop = lagen[i].top + pd, iH = Math.max(1, lagen[i].h - 2 * pd);
       const k = Math.max(0, Math.min(kmax, Math.floor((mitteJetzt - iTop) / iH * w)));
-      /* v1.252: Zielreihe nach der Lage des Blocks, wie er vor dem Ziehen stand */
-      return {f, i, k, zr: Math.ceil(((origNr.get(f) || 1) + k) / ROW_SIZE)};
+      /* v1.252: Zielreihe nach der Lage des Blocks; v1.310: so, wie er ohne die gezogene Zeile steht */
+      return {f, i, k, zr: Math.ceil((a + k) / ROW_SIZE)};
     }
     return null;
   };
@@ -7877,6 +7906,26 @@ function ordnenZiehen(zeile, e, leerBund){
        und nicht unter die nächste Überschrift gezogen – ans Ende der Reihe */
     const voll = ordnenVollstaendig(ids, zeile.dataset.ord), v = zc.get(voll[voll.indexOf(zeile.dataset.ord) - 1]);
     const ende = !anfang && !istFrei(selbst) && v && v !== selbst && ((istFrei(v) && v.rest) || (!istFrei(v) && v.amEnde)) ? zeile.dataset.ord : null;
+    /* v1.310 (Jean: Kreis in eine leere Reihe gezogen – Reihen dahinter verrutschten): unter der
+       Überschrift einer Reihe, die mit freien TE beginnt, gehört die Zeile auf deren erste TE; an
+       den vorläufigen Bereichen am Ende ebenso (davor: erste, dahinter: letzte TE) */
+    if(!istFrei(selbst)){
+      const ix = ids.indexOf(zeile.dataset.ord), vz = zc.get(ids[ix - 1]), nz = zc.get(ids[ix + 1]);
+      const blk = c => [...freiW].find(([, v]) => v.f === c);
+      const teS = Math.max(1, parseInt(selbst.te, 10) || 1);
+      /* auch knapp über der Überschrift: landete die Zeile genau am Anfang des freien Blocks, schob sie
+         ihn sonst vor sich her (die Reihen dahinter rückten) */
+      const amBlock = c => { const v = blk(c); if(!v) return false;
+        const voll = ordnenVollstaendig(ids, zeile.dataset.ord).map(id => zc.get(id)).filter(Boolean), q = nummernPlan(voll).find(x => x.c === selbst);
+        return !!q && q.no === v[1].a; };
+      const nbOk = nz && istFrei(nz) && (anfang || nz.tmp || amBlock(nz));
+      /* hinter einem vorläufigen Bereich (auch unter allem): auf seine letzte TE – sonst zeigte die Anzeige
+         eine Nummer dahinter, die es nach dem Ablegen nicht gibt */
+      const vb = vz && vz.tmp && !(nbOk && anfang) ? blk(vz) : null;
+      if(vb) return {ids, r: 0, anfang: null, ende: null, frei: {f: vz, i: vb[0], k: Math.max(0, vb[1].w - teS), zr: Math.ceil((vb[1].a + Math.max(0, vb[1].w - teS)) / ROW_SIZE)}};
+      const nb = nbOk ? blk(nz) : null;
+      if(nb) return {ids, r: 0, anfang: null, ende: null, frei: {f: nz, i: nb[0], k: 0, zr: Math.ceil(nb[1].a / ROW_SIZE)}};
+    }
     return {ids, r, anfang, ende, luecke: false};
   };
   /* gedachte Reihenfolge zum Ziel w – wie ordnenUebernehmen bzw. ordnenFreiUebernehmen */
@@ -7889,7 +7938,8 @@ function ordnenZiehen(zeile, e, leerBund){
       if(w.anfang){ const i = voll.indexOf(selbst), v = voll[i - 1]; if(i > 0 && !(istFrei(v) && v.rest)) voll.splice(i, 0, freiNeu(1, true)); }
       if(w.ende) selbst.amEnde = true; else delete selbst.amEnde;   // v1.232: gedacht ans Reihenende
     }
-    const plan = nummernPlan(leereReihenHalten(voll, ziehLeer, selbst, w.frei ? w.frei.zr : w.anfang ? w.r : 0));   // v1.248, v1.249, v1.252
+    /* v1.310: im freien Block bleiben alle Nummern fest – die geleerte Reihe hält sich selbst */
+    const plan = nummernPlan(w.frei && selbst.cid !== BUND ? voll : leereReihenHalten(voll, ziehLeer, selbst, w.frei ? w.frei.zr : w.anfang ? w.r : 0));   // v1.248, v1.249, v1.252
     if(war) selbst.amEnde = war; else delete selbst.amEnde;
     return plan;
   };
@@ -7898,11 +7948,9 @@ function ordnenZiehen(zeile, e, leerBund){
      v1.288 sichtbar nur, solange der Block offen ist (.offen) */
   const skalen = new Map();
   if(freiW.size){
-    const pfAlle = nummernPlan(leereReihenHalten(planZeilen().filter(c => c !== selbst), ziehLeer, null));   // v1.252
-    freiW.forEach(({f, w}, i) => {
-      /* v1.243 (Jean): jede TE einzeln, mit ihrer Nummer (so wie sie ohne die gezogene Zeile läge) */
-      const pf = pfAlle.find(x => x.c === f);
-      const ab = pf ? pf.no : (parseInt(f.no, 10) || 1);
+    freiW.forEach(({f, w, a}, i) => {
+      /* v1.243 (Jean): jede TE einzeln, mit ihrer Nummer (so wie sie ohne die gezogene Zeile läge, v1.310) */
+      const ab = a;
       const sk = document.createElement('div');
       sk.className = 'frei-skala';
       for(let k = 0; k < w; k++){
@@ -7998,7 +8046,9 @@ function ordnenZiehen(zeile, e, leerBund){
     const n = lagen[von].h;
     let geaendert = false, vorher = null, sc0 = 0;
     freiW.forEach(({w}, i) => {
-      const l = lagen[i], nah = mitteJetzt >= l.top - n && mitteJetzt < l.top + l.h + n;
+      /* v1.310: + 2 – unter dem letzten Block steht die Zeile am Listenende genau auf dieser Grenze; der
+         Block klappte zu, die Liste wurde kürzer und die Zeile sprang um seine Höhe */
+      const l = lagen[i], nah = mitteJetzt >= l.top - n && mitteJetzt < l.top + l.h + n + 2;
       if(nah === offen.has(i) || w < 2) return;
       if(!vorher){ vorher = new Map(elems.map(el => [el, el.offsetTop])); sc0 = bildY(); }
       const z = zeilen[i], hVor = z.offsetHeight;
@@ -8163,32 +8213,72 @@ const FREI_STUFE = 30;
 const GRIFF_HALTEN = 180;                            // v1.240: so lange halten, bis die Zeile mitgeht (ms; v1.305 statt 250)
 const ZEILE_HALTEN = 400;                            // v1.305: lange Drücken auf der Zeile selbst
 let ordnenKlickSperre = 0;                           // v1.305: bis dahin öffnet ein Tipp keinen Kreis (nach dem Ziehen)
-/* v1.242: Breite des freien Blocks, wenn die gezogene Zeile ihren Platz verlassen hat –
-   kommt sie aus derselben Reihe, wächst „bis Reihenende“ um ihre Breite */
-function freiBreiteOhne(liste, selbst, f){
-  const p = nummernPlan(liste.filter(z => z !== selbst)).find(x => x.c === f);
-  return p ? p.te : (parseInt(f.te, 10) || 0);
+/* v1.310 (Jean: in einer leeren Reihe positionieren; Reihen dahinter verrutschten): beim Ablegen in
+   freie TE bleibt jede Nummer fest. Nur die Reihe, aus der die Zeile kommt, rückt zusammen und hält
+   hinten frei – so wandert nichts in eine andere Reihe. freiLage liefert Anfang und Breite eines
+   freien Blocks, wenn die gezogene Zeile ihren Platz verlassen hat. */
+function freiLage(liste, selbst, f){
+  const P = nummernPlan(liste), ps = P.find(x => x.c === selbst), pf = P.find(x => x.c === f);
+  if(!pf) return null;
+  if(!ps || istFrei(selbst)) return {a: pf.no, w: pf.te};
+  const ende0 = Math.ceil(ps.no / ROW_SIZE) * ROW_SIZE;
+  let a = pf.no, w = pf.te;
+  if(pf.no > ps.no && pf.no <= ende0){ a -= ps.te; if(pf.bis >= ende0) w += ps.te; }   // rückt mit, am Reihenende wächst er
+  return {a, w};
 }
+/* Zeile auf TE k des freien Blocks f – liefert die neue Reihenfolge, gebaut aus den Nummern
+   (Lücken werden freie Zeilen: in der Reihe fest, bis zum Reihenende „bis Reihenende“) */
 function freiEinsetzenListe(liste, selbst, f, k){
-  const rest = liste.filter(z => z !== selbst);
-  const i = rest.indexOf(f);
-  if(i < 0) return liste;
-  const te = Math.max(1, parseInt(selbst.te, 10) || 1), w = freiBreiteOhne(liste, selbst, f);
+  const lg = freiLage(liste, selbst, f);
+  if(!lg) return liste;
+  const P = nummernPlan(liste), ps = P.find(x => x.c === selbst);
+  const ende0 = ps ? Math.ceil(ps.no / ROW_SIZE) * ROW_SIZE : 0;
+  const rueckt = p => ps && p.no > ps.no && p.no <= ende0;
+  const te = Math.max(1, parseInt(selbst.te, 10) || 1);
+  const lage = [];
+  /* freie TE, die schon vorher hinter dem letzten Kreis standen (Reserve von Hand), bleiben stehen –
+     was beim Verschieben hinter den letzten Kreis gerät, entfällt */
+  const letzterKreis = Math.max(0, ...P.filter(p => !istFrei(p.c) && p.te > 0).map(p => p.bis));
+  let schluss = 0;
+  P.forEach(p => {
+    if(p.c === selbst || p.te < 1) return;
+    if(istFrei(p.c)){ if(!p.c.tmp && p.no > letzterKreis) schluss = Math.max(schluss, rueckt(p) && p.bis < ende0 ? p.bis - ps.te : p.bis); return; }
+    lage.push({c: p.c, no: rueckt(p) ? p.no - ps.te : p.no, te: p.te});
+  });
+  lage.push({c: selbst, no: lg.a + k, te});
+  lage.sort((x, y) => x.no - y.no);
   delete selbst.amEnde;
-  let einsatz;
-  if(f.rest){
-    if(k + te >= w){ selbst.amEnde = true; einsatz = [f, selbst]; }
-    else einsatz = [...(k > 0 ? [freiNeu(k)] : []), selbst, f];
-  } else {
-    const nach = w - k - te;
-    einsatz = [...(k > 0 ? [freiNeu(k)] : []), selbst, ...(nach > 0 ? [freiNeu(nach)] : [])];
-  }
-  return [...rest.slice(0, i), ...einsatz, ...rest.slice(i + 1)];
+  const neu = [];
+  let pos = 1;
+  const fuellen = (bis, c) => {                      // pos … bis frei machen, c folgt (oder nichts)
+    if(bis < pos) return;
+    const rA = Math.ceil(pos / ROW_SIZE), rB = Math.ceil(bis / ROW_SIZE), eA = rA * ROW_SIZE;
+    if(rA === rB){
+      /* v1.232: hinten in der Reihe – „bis Reihenende“ davor, die Zeile steht am Ende */
+      if(c && (pos - 1) % ROW_SIZE && c.no + c.te - 1 === eA && (c.c === selbst || c.c.amEnde)){
+        neu.push(freiNeu(1, true)); if(c.c === selbst) selbst.amEnde = true;
+      } else if(!c && bis === eA && (pos - 1) % ROW_SIZE) neu.push(freiNeu(1, true));
+      else neu.push(freiNeu(bis - pos + 1));
+      pos = bis + 1; return;
+    }
+    if((pos - 1) % ROW_SIZE){ neu.push(freiNeu(1, true)); pos = eA + 1; }
+    while(bis - pos + 1 >= ROW_SIZE){ neu.push(freiNeu(ROW_SIZE)); pos += ROW_SIZE; }
+    if(bis >= pos){ neu.push(freiNeu(bis - pos + 1)); pos = bis + 1; }
+  };
+  lage.forEach(e => {
+    if(e.no > pos) fuellen(e.no - 1, e);
+    if(e.c !== selbst && e.c.amEnde && neu.length && !(istFrei(neu[neu.length - 1]) && neu[neu.length - 1].rest) && !neu[neu.length - 1].amEnde) delete e.c.amEnde;
+    neu.push(e.c);
+    pos = Math.max(pos, e.no + e.te);
+  });
+  fuellen(schluss, null);
+  return neu;
 }
 function ordnenFreiUebernehmen(selbst, f, k, zielR){
   /* v1.252 (Jean: Reihe 2 in die freie Reihe 3 gezogen – alles stand wieder am Anfang):
      die Zielreihe gilt auch hier, die geleerte Reihe davor bleibt frei */
-  const neu = leereReihenHalten(freiEinsetzenListe(planZeilen(), selbst, f, k), ziehLeer, selbst, zielR);   // v1.248
+  let neu = freiEinsetzenListe(planZeilen(), selbst, f, k);
+  if(selbst.cid === BUND) neu = leereReihenHalten(neu, ziehLeer, selbst, zielR);   // v1.248; v1.310 sonst halten feste Nummern die Reihen
   ziehLeer = null;
   PROJ.items = [...neu, ...PROJ.items.filter(it => it.kind !== 'circuit' && it.kind !== 'frei')];
   nummernAnwenden(); saveProj(); renderBoard();
@@ -8225,6 +8315,8 @@ function reiheUeberlauf(liste, selbst){
 }
 function ordnenUebernehmen(ids, anfang, gezogen, amEnde, luecke, zielR){
   const zeilenArt = it => it.kind === 'circuit' || it.kind === 'frei';      // v1.218: mit freien Zeilen
+  const tmpIds = new Set(PROJ.items.filter(it => it.tmp).map(it => it.cid));   // v1.310: vorläufige Bereiche
+  if(tmpIds.size){ PROJ.items = PROJ.items.filter(it => !it.tmp); ids = ids.filter(id => !tmpIds.has(id)); }
   ids = ordnenVollstaendig(ids, gezogen);
   const cs = ids.map(id => PROJ.items.find(c => zeilenArt(c) && c.cid === id)).filter(Boolean);
   if(cs.length !== planZeilen().length){ renderBoard(); return; }
