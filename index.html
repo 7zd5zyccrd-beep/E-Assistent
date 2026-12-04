@@ -10,6 +10,12 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.319 04.12.2026 Erfassen aufgeraeumt (Jean): das Wort „frei“ im ersten freien Streifen entfaellt
+                    (die Streifen sprechen fuer sich). Alles aus der Zeit vor dem Raster ist heraus –
+                    altes Ziehen mit Ausweichen, Gruppenkarte, freie Bloecke mit Breite und „bis
+                    Reihenende“, „+ Frei“, „Fertig“ (rund 800 Zeilen). Hilfetext beim „?“ auf das Raster
+                    umgeschrieben. Beim Ziehen wird je Zielwechsel weniger gerechnet (Elemente einmal
+                    beim Anheben gesammelt) – am Rand mit Mitrollen spuerbar ruhiger.
   v1.318 04.12.2026 Ziehen im Raster (Jean: der Platz des Herds stand beim Ziehen als eigener Bereich
                     zwischen den freien TE – freie TE sind freie TE): beim Anfassen werden die TE der Zeile
                     zu ganz normalen freien Streifen (30 px je TE) und schliessen an freie TE davor und
@@ -2939,10 +2945,10 @@ input.schalter:checked::after{transform:translateX(20px)}
 .ord-zeile.an{border-color:var(--ink);background:var(--enclosure-2)}
 .ord-zeile.an .ord-mark{background:var(--ink);border-color:var(--ink)}
 /* v1.218: freie Teilungseinheiten – grau, gestrichelt, mit eigener Breite */
-.ord-zeile.ord-frei,.list-item.frei{border-style:dashed;background:transparent;color:var(--ink-soft)}
-.ord-zeile.ord-frei,.list-item.frei{border-left-color:var(--field-border);border-left-width:2px}
+.list-item.frei{border-style:dashed;background:transparent;color:var(--ink-soft)}
+.list-item.frei{border-left-color:var(--field-border);border-left-width:2px}
 /* vier Knöpfe in einer Zeile (v1.218): die kurzen schmaler, „Zusammenlegen“ am breitesten */
-.plan-leiste #btnPlanFrei{flex:1 1 0}.plan-leiste #btnPlanGeraet{flex:1.1 1 0}
+.plan-leiste #btnPlanGeraet{flex:1.1 1 0}
 .plan-leiste #btnPlanZus{flex:2.3 1 0}.plan-leiste #btnPlanWeg{flex:1.35 1 0}   /* v1.225: „Zusammenlegen (3)“ in einer Zeile */
 @media (max-width:430px){ .plan-leiste .btn{font-size:14px;padding:0 3px} .plan-leiste{gap:6px} }
 .list-item.frei{cursor:default}
@@ -3013,12 +3019,8 @@ body.messTippt:not(.kopfLang) #messKopf:not([hidden]){position:sticky;top:0;z-in
 @keyframes nrNeuGrund{0%,30%{opacity:1}100%{opacity:0}}
 @keyframes nrNeu{0%,30%{color:#1A1F16}}
 .fi-uebernehmen{width:100%;min-height:44px;margin:-4px 0 10px;font-size:15px;border-style:dashed}
-.ord-frei-ctl{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
-.ord-frei-ctl button{min-height:44px;min-width:44px;padding:0 10px;border:1.5px solid var(--field-border);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:15px}
-.ord-frei-ctl button.gewaehlt{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .ord-reihe{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:14px;color:var(--ink);background:var(--sig-bg);border-radius:8px;padding:4px 4px 4px 10px}
 .ord-reihe button{min-height:44px;padding:0 12px;border:1.5px solid var(--ink);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:600}
-.ord-frei-ctl .te{min-width:44px;text-align:center;font-family:var(--f-data);font-weight:600;color:var(--ink)}
 .ord-zeile.an .ord-mark::after{content:"";position:absolute;left:6px;top:1px;width:5px;height:11px;
   border:solid var(--surface);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 /* v1.222: im Ordnen ist noch nichts gemessen – kein grüner Streifen; der FI bleibt dunkel abgesetzt */
@@ -3032,23 +3034,15 @@ body.messTippt:not(.kopfLang) #messKopf:not([hidden]){position:sticky;top:0;z-in
    Halten ab, sinkt sie zurück. Die Lage selbst läuft über transform, Größe über scale. */
 .list-item.ord-zeile{transition:filter var(--t-tipp) var(--k-std), scale 120ms ease-out, box-shadow 120ms ease-out}
 .list-item.ord-zeile.halten{scale:1.015;box-shadow:0 4px 12px rgba(0,0,0,.14);transition:scale 250ms linear, box-shadow 250ms linear}
-.ord-zeile:not(.offen) > .frei-skala{display:none}   /* v1.288: Skala nur im geöffneten freien Block */
 .ord-zeile .ord-mark{transition:background-color 120ms ease-out, border-color 120ms ease-out}
 .ord-zeile.mark-neu.an .ord-mark::after{animation:markAn 140ms cubic-bezier(.34,1.4,.64,1)}
 @keyframes markAn{from{opacity:0;transform:rotate(45deg) scale(.4)} to{opacity:1;transform:rotate(45deg) scale(1)}}
 /* v1.242: mitlaufende Nummern, TE-Skala (Platzhalter v1.293 entfallen) */
 .ord-zeile.zieht{opacity:1}   /* v1.288 (Jean 3 ja): deckend mit Schatten statt halb durchsichtig (v1.242) */
 .ord-zeile.nr-neu .no{color:var(--brand-dark, #5f8a14)}
-.frei-skala{position:absolute;inset:0;border-radius:inherit;background:var(--surface);pointer-events:none;z-index:2}
 .ord-zeile.zieht.ueber-frei{opacity:.9}   /* die Streifen darunter bleiben zu ahnen */
 .ord-zeile.zieht .zieh-text{display:inline-block;transform-origin:left center;font-family:var(--f-label);font-size:16px;font-weight:700;color:var(--ink);letter-spacing:.03em}
-.frei-skala .stufe{position:absolute;left:0;right:0;border-top:1px dashed var(--field-border);display:flex;align-items:center;padding-left:60px;font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
-.frei-skala .stufe:first-child{border-top:0}
-.frei-skala .stufe.an{background:var(--brand);color:var(--ink);font-weight:700;font-family:var(--f-label);font-size:16px}
-.frei-skala .stufe.an + .stufe.an{border-top:1px solid color-mix(in srgb, var(--ink) 25%, transparent)}
-.ord-zeile.ord-frei{position:relative}
 #boardBody .row-head{transition:color .12s,background .12s}
-#boardBody .row-head.ziel{color:var(--ink);background:var(--brand);border-radius:6px;padding:4px 8px;margin-left:-8px;margin-right:-8px}
 #boardBody .row-head.neu:not(.ziel){opacity:.6;border:1px dashed var(--line);border-radius:6px;padding:4px 8px;margin-left:-8px;margin-right:-8px}   /* v1.247: Reihe, die es noch nicht gibt */
 .ord-zeile.zieht{position:relative;z-index:5;border-color:var(--ink);scale:1.03;box-shadow:0 10px 24px rgba(0,0,0,.28)}
 .plan-leiste{margin-bottom:0}
@@ -3080,33 +3074,19 @@ body.messTippt:not(.kopfLang) #messKopf:not([hidden]){position:sticky;top:0;z-in
 .list-item.ord-zeile.zieht,.list-item.ord-zeile.an{border-left-color:var(--ink)}   /* v1.294 (Jean: Rahmen links offen) */
 .list-item.ord-zeile.ord-fi.halten{box-shadow:inset 4px 0 0 var(--ink-soft),0 4px 12px rgba(0,0,0,.14)}
 .list-item.ord-zeile.ord-fi.zieht{box-shadow:inset 4px 0 0 var(--ink-soft),0 10px 24px rgba(0,0,0,.28)}
-/* freie Zeile flach und einzeilig – liest sich als Lücke, nicht als Eintrag */
-.ord-zeile.ord-frei{min-height:48px;padding-top:8px;padding-bottom:8px;align-items:center;border:1.5px dashed var(--line);background:transparent}
-.ord-zeile.ord-frei .no{align-self:center;color:var(--ink-soft);font-weight:600}
-.ord-zeile.ord-frei .body{display:flex;flex-direction:row;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
-.ord-zeile.ord-frei .t{font-weight:500;color:var(--ink-soft);font-size:15px}
-.ord-zeile.ord-frei .s{margin-top:0}
-.ord-zeile.ord-frei .ord-frei-ctl{flex-basis:100%}
-.ord-zeile.ord-frei .ord-griff{color:var(--field-border)}
-.ord-zeile.ord-frei .ord-mark{border-color:var(--line)}
 /* „Passt nicht mehr in Reihe“: Zustand der Zeile (bitte ansehen) statt Kasten im Kasten */
 .list-item.ord-zeile:has(.ord-reihe){box-shadow:inset 4px 0 0 var(--signal);background:var(--sig-bg)}
 .ord-reihe{display:block;background:none;padding:0;margin-top:6px;font-size:13.5px;color:var(--signal-ink);font-weight:600}
 .ord-reihe button{display:flex;align-items:center;margin-top:6px;min-height:44px;font-size:14px;border:1.5px solid var(--field-border);border-radius:var(--r);font-weight:600}
 /* Ziel beim Ziehen in gedämpftem Grün statt Logogrün als Fläche – überall dieselbe Sprache */
-.frei-skala .stufe{padding-left:56px;font-family:var(--f-label);font-size:16px}
-.frei-skala .stufe.an{background:color-mix(in srgb, var(--pe) 22%, var(--surface));color:var(--ink);box-shadow:inset 3px 0 0 var(--pe)}
-#boardBody .row-head.ziel{background:none;color:var(--pe);box-shadow:inset 3px 0 0 var(--pe);padding:4px 8px 4px 11px}
 #boardBody .row-head.neu:not(.ziel){border:1.5px dashed var(--line)}
 /* während des Ziehens tritt alles unter der Liste zurück – Fotos schienen durch die Karte */
 #boardBody ~ :not(.actionbar){transition:opacity .15s}
 #boardBody:has(.ord-zeile.zieht) ~ :not(.actionbar){opacity:.3}
 /* v1.290 (Designteam Paket B) */
-.frei-skala::after{content:"frei";position:absolute;right:52px;top:6px;font-size:13px;color:var(--ink-soft)}   /* das Wort bleibt beim Ziehen */
 .ord-zeile .bund-liste{display:block;font-size:13px;color:var(--ink-soft);margin-top:2px}
 /* v1.317 (Jean: festes Raster, Optik wie die TE-Skala beim Ziehen): freie TE einzeln als Streifen */
 .frei-block{position:relative;border:1.5px dashed var(--line);border-radius:var(--r);margin-bottom:8px;background:var(--surface)}
-.frei-block::after{content:"frei";position:absolute;right:52px;top:6px;font-size:13px;color:var(--ink-soft);pointer-events:none}
 .frei-te{height:30px;display:flex;align-items:center;padding-left:43px;font-family:var(--f-label);font-size:16px;color:var(--ink-soft);
   border-top:1px dashed var(--field-border);font-variant-numeric:tabular-nums;box-sizing:border-box}
 .frei-te:first-child{border-top:0}
@@ -3688,8 +3668,6 @@ body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
 #boardBody .row-head.neu .rk-l,#boardBody .row-head.neu .rk-z{display:none}
 
 /* ---------- v1.310 vorläufige freie Bereiche beim Ziehen ---------- */
-#boardBody .ord-zeile.ord-tmp .ord-wahl,#boardBody .ord-zeile.ord-tmp .ord-griff{visibility:hidden}
-#boardBody .ord-zeile.ord-tmp{animation:tmpEin 200ms var(--k-std)}
 @keyframes tmpEin{from{opacity:0}}
 /* v1.311 (Bewegungskonzept G4): die gewählte Kachel füllt sich von der Tippstelle aus */
 @property --welle{syntax:'<length>';inherits:false;initial-value:600px}
@@ -4463,14 +4441,12 @@ function nameGross(s){
         <div class="btn-row plan-leiste" id="planLeiste" hidden>
           <button class="btn primary" id="btnPlanLeitung" type="button">+ Leitung</button>
           <button class="btn ghost" id="btnPlanGeraet" type="button">+ Gerät</button>
-          <button class="btn ghost" id="btnPlanFrei" type="button">+ Frei</button>
           <button class="btn ghost" id="btnPlanReihe" type="button">Nächste Reihe</button>
         </div>
         <div class="btn-row plan-leiste" id="planLeiste2" hidden>   <!-- v1.229: nur mit Markierung -->
           <button class="btn ghost" id="btnPlanZus" type="button">Zusammenlegen</button>
           <button class="btn ghost" id="btnPlanWeg" type="button">Entfernen</button>
         </div>
-        <button class="btn primary" id="btnPlanFertig" type="button" hidden>Fertig</button>
         <button class="btn primary zweizeilig" id="btnWeiterMessen" hidden></button>
       </div></div>
     </section>
@@ -5061,7 +5037,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.318';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.319';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 04.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -5479,8 +5455,6 @@ let archLesen = false;          // v1.173: abgelegt und noch nicht zum Nachbesse
 let archVorher = null;          // v1.181: Stand vor dem Nachbessern, bis ausgegeben oder entschieden
 const saveProj = () => {
   if(!PROJ) return true;
-  if(bundAktiv) return true;                         // v1.247: beim Ziehen der Gruppe nichts sichern
-  if(PROJ.items.some(it => it.cid === BUND)) bundAufloesen();
   if(!(archOffen && archLesen)){ freiAnpassen(); kNummernSetzen(); }   // v1.218, v1.193
   /* v1.173: Im Lesemodus wird nichts geändert. Was doch geändert wurde, fällt
      auf den abgelegten Stand zurück – nur Bereich und Dokumentwahl bleiben, sie
@@ -7147,7 +7121,6 @@ function feedSummary(f){
 }
 function renderBoard(){
   if(!PROJ){ go('home', false); return; }
-  if(!bundAktiv && PROJ.items.some(it => it.cid === BUND)){ bundAufloesen(); saveProj(); }   // v1.247
   /* v1.182 (QK D14): oben nur, solange SAM-Einträge offen sind – sonst unter "…" */
   /* v1.206: unsicher gelesene Kreise zuerst – der Knopf führt zum nächsten */
   const samZwN = circuits().filter(samZwOffen).length;
@@ -7182,7 +7155,6 @@ function renderBoard(){
       ordnenVorbereiten = false;
       sortCircuits();
       circuits().forEach(c => { if(!c.cid) c.cid = neueKennung('K'); });
-      if(!planProjekt()) lueckenAlsFrei();           // v1.317: im Raster baut nummernAnwenden die freien TE
     }
     ordnenZeigen(); renderPhotos(); renderBoardDocs();
     if(splitAktiv() && current === 'circuit' && editIdx != null){
@@ -7329,7 +7301,6 @@ function listHtml(){
    die zusammengeführte Bezeichnung.
    ============================================================ */
 let ordnen = false;                 // Liste mit Kästchen und Griff (seit v1.229 = planBar())
-let freiOffen = null;               // v1.236: freie Zeile mit aufgeklappten −/+ (Kennung)
 var ordnenVorbereiten = true;        // v1.229: beim Hereinkommen einmal sortieren und Lücken zeigen
 const ordnenWahl = new Set();       // markierte Zeilen (Kennungen der Kreise)
 const planBar = () => !!PROJ && (PROJ.mode || 'wdh') === 'neu' && !messModus() && !abwNr() && !(archOffen && archLesen);
@@ -7350,21 +7321,6 @@ const freiBreite = (f, pos) => {
   return r ? ROW_SIZE - r : 0;                    // steht sie am Reihenanfang, bleibt nichts frei
 };
 const freiNeu = (te, rest) => ({kind:'frei', cid:neueKennung('F'), no:'', te:String(te), rest:!!rest});
-/* Beim Öffnen von „Ordnen“: Lücken zwischen vergebenen Nummern als freie Zeilen
-   zeigen – auch die von Hand gelassenen (Reihe 2 ab 13). Sonst schob „Fertig“
-   sie zusammen. */
-function lueckenAlsFrei(){
-  sortCircuits();
-  let pos = 1;
-  planZeilen().forEach(z => {
-    const n = parseInt(z.no, 10);
-    if(!isFinite(n)) return;
-    /* endet die Lücke genau am Reihenende (das Nächste beginnt bei 13, 25 …), wird
-       sie „bis Reihenende“ – dann bleibt die Reihe stehen, wenn davor etwas dazukommt */
-    if(n > pos){ const f = freiNeu(n - pos, (n - 1) % ROW_SIZE === 0); f.no = String(pos); PROJ.items.splice(PROJ.items.indexOf(z), 0, f); }
-    pos = Math.max(pos, n + (istFrei(z) ? Math.max(0, parseInt(z.te, 10) || 0) : Math.max(1, parseInt(z.te, 10) || 1)));
-  });
-}
 /* Belegt ein Kreis TE, die als frei vermerkt sind (Nummer von Hand geändert,
    Kreise verschoben), gibt die freie Zeile sie ab – sie schrumpft, teilt sich
    oder fällt weg. Läuft in saveProj. */
@@ -7616,61 +7572,20 @@ function lageHalten(fn, abzug, sanft, gehoben){
   requestAnimationFrame(() => bildNach(y));
   setTimeout(() => bildNach(y), 80);
 }
-/* v1.229 (Jean, Frage 2 a): die markierten Zeilen an den Anfang der nächsten
-   Reihe – der Rest ihrer Reihe rückt auf (davor „frei bis Reihenende“). Ziehen
-   über den ganzen Bildschirm entfällt.
-   v1.246 (Jean 2 a: war die nächste Reihe belegt, rückte sie hinter die markierten
-   Zeilen und lief in die übernächste über – sah aus wie vertauscht): die markierten
-   Zeilen werden eine eigene neue Reihe, alle folgenden Reihen rücken als Ganzes eine
-   Reihe weiter. Gilt auch, wenn nur ein Teil der Reihe markiert ist. */
 $('#btnPlanReihe').onclick = () => {
   /* v1.317 (Jean 3 a, festes Raster): hinter der Reihe der ersten markierten Zeile entsteht eine neue
      Reihe; alle späteren Reihen rücken als Ganzes eine Reihe weiter, die markierten stehen dicht am
      Anfang der neuen. Wo sie herkommen, bleibt frei. */
-  if(planProjekt()){
-    const mit = circuits().filter(c => ordnenWahl.has(c.cid));
-    if(!mit.length) return;
-    const r = Math.ceil((parseInt(mit[0].no, 10) || 1) / ROW_SIZE);
-    rasterLage(mit).forEach(q => { if(q.s > r * ROW_SIZE) q.c.no = String(q.s + ROW_SIZE); });
-    let s = r * ROW_SIZE + 1;
-    mit.forEach(c => { c.no = String(s); delete c.amEnde; s += teVon(c); });
-    nummernAnwenden();
-    ordnenWahl.clear(); saveProj(); renderBoard();
-    if(BEWEGUNG_AUS()) toast(`${mit.length === 1 ? 'Zeile' : mit.length + ' Zeilen'} als neue Reihe ${r + 1}`);
-    return;
-  }
-  nummernAnwenden();
-  const cs = planZeilen();
-  const mit = cs.filter(c => ordnenWahl.has(c.cid) && !istFrei(c));
+  const mit = circuits().filter(c => ordnenWahl.has(c.cid));
   if(!mit.length) return;
-  mit.forEach(c => delete c.amEnde);                 // v1.232: sie beginnen die Reihe
   const r = Math.ceil((parseInt(mit[0].no, 10) || 1) / ROW_SIZE);
-  const rest = cs.filter(c => !mit.includes(c));
-  /* erste Zeile, die schon in einer späteren Reihe begann (ohne leere Reihenreste) */
-  let ab = rest.findIndex(c => (parseInt(c.no, 10) || 0) > r * ROW_SIZE && !(istFrei(c) && !(parseInt(c.te, 10) > 0)));
-  if(ab < 0) ab = rest.length;
-  const vor = rest[ab - 1];
-  /* v1.244 (Jean: alle Kreise einer Reihe markiert, „Nächste Reihe“ – sie rutschten
-     wieder hoch): bleibt von der Reihe nichts übrig, stünde „bis Reihenende“ an ihrem
-     Anfang und belegte 0 TE. Dann bleibt die ganze Reihe frei (12 feste TE). */
-  const ende = planEndeNr(rest.slice(0, ab));
-  const leer = (ende - 1) % ROW_SIZE === 0 && Math.ceil(ende / ROW_SIZE) === r;
-  const block = leer ? [freiNeu(ROW_SIZE), ...mit]
-    : (vor && istFrei(vor) && vor.rest) ? [...mit] : [freiNeu(1, true), ...mit];
-  const davor = rest.slice(0, ab);
-  /* leerer Reihenrest entfällt – nur einer ohne Breite (v1.250: nicht der Rest der Reihe davor) */
-  const ohneBreite = () => { const pl = nummernPlan(davor); return pl.length && pl[pl.length - 1].te === 0; };
-  if(leer) while(davor.length && istFrei(davor[davor.length - 1]) && davor[davor.length - 1].rest && ohneBreite()) davor.pop();
-  const danach = rest.slice(ab);
-  while(danach.length && istFrei(danach[0]) && danach[0].rest && !(parseInt(danach[0].te, 10) > 0)) danach.shift();   // leerer Reihenwechsel
-  if(danach.length) block.push(freiNeu(1, true));    // v1.246: Rest der neuen Reihe frei, die folgenden rücken ganz weiter
-  const neu = [...davor, ...block, ...danach];
-  const extra = neu.filter(c => !cs.includes(c));
-  extra.forEach(f => PROJ.items.push(f));            // Platzhalter, die Reihenfolge setzt die nächste Zeile
-  let k = 0;
-  PROJ.items = PROJ.items.map(it => (it.kind === 'circuit' || it.kind === 'frei') ? neu[k++] : it).filter(Boolean);   // v1.244: ohne den entfallenen Rest
+  rasterLage(mit).forEach(q => { if(q.s > r * ROW_SIZE) q.c.no = String(q.s + ROW_SIZE); });
+  let s = r * ROW_SIZE + 1;
+  mit.forEach(c => { c.no = String(s); delete c.amEnde; s += teVon(c); });
+  nummernAnwenden();
   ordnenWahl.clear(); saveProj(); renderBoard();
-  if(BEWEGUNG_AUS()) toast(`${mit.length === 1 ? 'Zeile' : mit.length + ' Zeilen'} als neue Reihe ${r + 1}`);   // v1.312: sonst gleiten sie sichtbar
+  if(BEWEGUNG_AUS()) toast(`${mit.length === 1 ? 'Zeile' : mit.length + ' Zeilen'} als neue Reihe ${r + 1}`);
+
 };
 
 /* --- Kopf über der Liste und Fußleiste --- */
@@ -7692,7 +7607,7 @@ function planKopfZeigen(n){
   /* v1.292 (Jean: das „?“ kreuzte die Linie): der Knopf steht in der Überschrift hinter der Linie */
   const alt = $('#btnPlanHilfe'); if(alt) alt.remove();
   if(n) $('#kreiseTitel').insertAdjacentHTML('beforeend', `<button type="button" id="btnPlanHilfe" class="plan-hilfe-knopf" aria-expanded="${planHilfeAuf}" aria-label="Bedienung"></button>`);
-  k.innerHTML = n && planHilfeAuf ? `<p class="muted small plan-hinweis">Kästchen = markieren · Zeile antippen = bearbeiten · ≡ kurz halten, dann ziehen. Die Nummern folgen der Reihenfolge.</p>` : '';
+  k.innerHTML = n && planHilfeAuf ? `<p class="muted small plan-hinweis">Kästchen = markieren · Zeile antippen = bearbeiten · ≡ kurz halten, dann ziehen: auf eine freie TE, auf einen Kreis (obere Hälfte davor, untere dahinter) oder an den Anfang einer Reihe. Was herausgezogen wird, lässt seinen Platz frei.</p>` : '';
   const hb = $('#btnPlanHilfe');
   if(hb) hb.onclick = () => { planHilfeAuf = !planHilfeAuf; planKopfZeigen(n); };
 }
@@ -7707,7 +7622,6 @@ function planLeisteZeigen(){
   $('#btnAddCircuit').hidden = messModus() || pb;
   $('#btnAddCircuit').textContent = 'Stromkreis hinzufügen';
   $('#planLeiste').hidden    = !pb;
-  $('#btnPlanFertig').hidden = true;
   if(!pb){ $('#planLeiste2').hidden = true; $('#planWahl').hidden = true; return; }
   const sel = planZeilen().filter(c => ordnenWahl.has(c.cid));
   /* v1.290 (Designteam Paket B): wie viel markiert ist, und mit einem Tipp alles abwählen */
@@ -7722,7 +7636,6 @@ function planLeisteZeigen(){
      Vorher standen vier Knöpfe gedrängt, zwei davon meist gesperrt. */
   const zus = sel.filter(c => !istFrei(c) && !istFiZeile(c) && !isSpecial(c)).length;
   const kannZus = trennen || (!sel.some(istFrei) && !sel.some(c => istFiZeile(c) || isSpecial(c)) && zus >= 2);
-  $('#btnPlanFrei').hidden = sel.length > 0 || planProjekt();   // v1.317: im Raster ist jede freie TE schon da
   $('#btnPlanZus').hidden = !kannZus;
   $('#btnPlanWeg').hidden = !sel.length;
   $('#btnPlanZus').textContent = trennen ? 'Trennen' : `Zusammenlegen (${zus})`;
@@ -7765,8 +7678,7 @@ function reihenLineal(plan, r){
   return `<b class="rk-z">${bel} / ${ROW_SIZE} TE</b><span class="rk-l" aria-label="${bel} von ${ROW_SIZE} TE belegt">${h}</span>`;
 }
 function ordnenZeigen(){
-  if(PROJ.items.some(it => it.tmp)) PROJ.items = PROJ.items.filter(it => !it.tmp);   // v1.310: nie stehen lassen
-  if(nummernAnwenden()) saveProj();                 // v1.219: Nummern folgen der Liste
+  if(nummernAnwenden()) saveProj();                 // v1.317: freie TE aus den Nummern
   const box = $('#boardBody');
   /* v1.225 (Prüfung, Punkt 17): ein Gerät über das Reihenende (E-Herd auf 12–14)
      passt im Verteiler nicht in die Reihe – Hinweis mit einem Tipp, der den Rest
@@ -7790,43 +7702,22 @@ function ordnenZeigen(){
   /* v1.317 (Jean: festes Raster, Optik wie die TE-Anzeige beim Ziehen): jede freie TE ein Streifen
      mit Nummer, zusammenhängende in einem Block je Reihe; die letzte Reihe wird bis 12 aufgefüllt.
      Nicht markierbar, nicht antippbar – sie sind nur Platz. */
-  const raster = planProjekt();
-  const zeilenListe = raster ? [...planZeilen()] : planZeilen();
-  if(raster){
-    const e = rasterEnde();
-    if(e % ROW_SIZE) for(let n = e + 1; n <= Math.ceil(e / ROW_SIZE) * ROW_SIZE; n++) zeilenListe.push(freiTe(n));
-  }
+  const zeilenListe = [...planZeilen()];
+  const ende = rasterEnde();
+  if(ende % ROW_SIZE) for(let n = ende + 1; n <= Math.ceil(ende / ROW_SIZE) * ROW_SIZE; n++) zeilenListe.push(freiTe(n));
   let blockOffen = false;
   const blockZu = () => { const t = blockOffen ? '</div>' : ''; blockOffen = false; return t; };
   box.innerHTML = zeilenListe.map(c => {
-    if(raster && istFrei(c)){
+    if(istFrei(c)){
       const r = Math.ceil(+c.no / ROW_SIZE), k = kopf(c);
       const neu = k || !blockOffen;
       return (k ? blockZu() + k : '') + (neu ? blockZu() + `<div class="frei-block" data-r="${r}">` : '') + (neu ? (blockOffen = true, '') : '')
         + `<div class="frei-te" data-no="${esc(c.no)}"><span>${esc(c.no)}</span></div>`;
     }
-    if(raster && blockOffen) return blockZu() + ordnenZeile(c);
-    return ordnenZeile(c);
+    return blockZu() + ordnenZeile(c);
   }).join('') + blockZu() || `<div class="rail-empty">Noch keine Leitung aufgeschrieben.</div>`;
   function ordnenZeile(c){
     const an = ordnenWahl.has(c.cid);
-    if(istFrei(c)){                                  // v1.218
-      const b = Math.max(1, parseInt(c.te, 10) || 1);
-      if(c.rest && !(parseInt(c.te, 10) > 0) && !an) return '';   // v1.229: steht am Reihenanfang, belegt nichts
-      return kopf(c) + `<div class="list-item ord-zeile ord-frei${an ? ' an' : ''}" data-ord="${esc(c.cid)}" role="button">
-        ${wahl(an)}
-        <span class="no">${esc(c.no ? (b > 1 ? `${c.no}–${+c.no + b - 1}` : c.no) : '–')}</span>
-        ${freiOffen !== c.cid                         // v1.236 (Jean: zu hoch): zu wie eine Kreiszeile, Tipp öffnet
-          ? `<span class="body"><span class="t">frei</span><span class="s">${b} TE${c.rest ? ' · bis Reihenende' : ''}</span></span>`
-          : `<span class="body"><span class="t">frei</span>
-          <span class="ord-frei-ctl">
-            <button type="button" data-frei="-"${b < 2 ? ' disabled' : ''} aria-label="Weniger">−</button>
-            <span class="te">${b} TE</span>
-            <button type="button" data-frei="+"${c.rest ? ' disabled' : ''} aria-label="Mehr">+</button>
-            <button type="button" data-frei="rest" class="${c.rest ? 'gewaehlt' : ''}">bis Reihenende</button>
-          </span></span>`}
-        <span class="ord-griff" aria-label="Verschieben">≡</span></div>`;
-    }
     const fi = istFiZeile(c);
     /* v1.290 (Designteam Paket B): der FI hieß hier „Ohne Bezeichnung“ und sah aus wie ein
        Fehler – Titel „FI 40 A / 30 mA“, darunter Pole und abgedeckte Kreise */
@@ -7848,34 +7739,16 @@ function ordnenZeigen(){
       if(e.target.closest('[data-reihe]')){            // v1.225: Rest der Reihe frei lassen
         const c = PROJ.items.find(i => i.kind === 'circuit' && i.cid === z.dataset.ord);
         if(!c) return;
-        if(planProjekt()){                            // v1.317: an den Anfang der nächsten Reihe, Folgende rücken soweit frei
-          const res = rasterEinsetzen([c], Math.ceil(+c.no / ROW_SIZE) * ROW_SIZE + 1);
-          if(!res.ok){ toast(`Kein Platz in Reihe ${res.r}`, 'fehler'); return; }
-          lageHalten(() => { rasterAnwenden(res); nummernAnwenden(); saveProj(); renderBoard(); }, 0, true);
-          setTimeout(() => zeileLeuchten(c.cid), 100);
-          return;
-        }
-        PROJ.items.splice(PROJ.items.indexOf(c), 0, freiNeu(1, true));
-        saveProj(); renderBoard();
-        toast('Rest der Reihe bleibt frei');
-        return;
-      }
-      const fb = e.target.closest('[data-frei]');
-      if(fb){                                         // v1.218: Breite der freien Zeile
-        const f = PROJ.items.find(i => istFrei(i) && i.cid === z.dataset.ord);
-        if(!f) return;
-        const b = Math.max(1, parseInt(f.te, 10) || 1);
-        if(fb.dataset.frei === 'rest') f.rest = !f.rest;
-        /* v1.250: „−“ auch bei „bis Reihenende“ – dann feste Breite eins kleiner */
-        else if(f.rest && fb.dataset.frei === '-'){ f.rest = false; f.te = String(Math.max(1, b - 1)); }
-        else f.te = String(Math.min(ROW_SIZE, Math.max(1, b + (fb.dataset.frei === '+' ? 1 : -1))));
-        lageHalten(() => { saveProj(); renderBoard(); }, 0, true);   // v1.241, v1.260 sanft
+        /* v1.317: an den Anfang der nächsten Reihe, Folgende rücken soweit frei */
+        const res = rasterEinsetzen([c], Math.ceil(+c.no / ROW_SIZE) * ROW_SIZE + 1);
+        if(!res.ok){ toast(`Kein Platz in Reihe ${res.r}`, 'fehler'); return; }
+        lageHalten(() => { rasterAnwenden(res); nummernAnwenden(); saveProj(); renderBoard(); }, 0, true);
+        setTimeout(() => zeileLeuchten(c.cid), 100);
         return;
       }
       const id = z.dataset.ord;
       /* v1.229 (Jean): nur das Kästchen markiert, der Rest der Zeile öffnet */
       if(!e.target.closest('.ord-wahl')){
-        if(z.classList.contains('ord-frei')){ lageHalten(() => { freiOffen = freiOffen === id ? null : id; renderBoard(); }, 0, true); return; }   // v1.236, v1.241
         const i = PROJ.items.findIndex(it => it.kind === 'circuit' && it.cid === id);
         if(i >= 0) vorVerlassen(() => { const k = kreisNachKennung(id); if(k >= 0) openCircuit(k); });
         return;
@@ -7897,7 +7770,7 @@ function ordnenZeigen(){
        sich bis dahin; zusätzlich die ganze Zeile lange drücken (400 ms, wie in iOS-Listen).
        Antippen öffnet weiter den Kreis, Bewegen vorher rollt die Liste. */
     const halten = (e, amGriff) => {
-      const los = ev => { planProjekt() ? rasterZiehen(z, ev) : bundMoeglich(z) ? bundZiehen(z, ev) : ordnenZiehen(z, ev); };   // v1.247, v1.317
+      const los = ev => rasterZiehen(z, ev);          // v1.317
       if(e.pointerType === 'mouse'){ if(amGriff) los(e); return; }
       const x0 = e.clientX, y0 = e.clientY;
       z.classList.add('halten');
@@ -7923,125 +7796,7 @@ function ordnenZeigen(){
     z.addEventListener('contextmenu', e => { if(z.classList.contains('zieht') || z.classList.contains('halten')) e.preventDefault(); });
   });
 }
-/* v1.247 (Jean, 1–3 ja): die markierten Zeilen als Gruppe ziehen. Beim Anfassen
-   einer markierten Zeile werden alle markierten (auch nicht zusammenhängende) zu
-   einer Karte „n Zeilen“ mit ihrer Gesamtbreite zusammengeschoben; sie zieht sich
-   wie eine einzelne Zeile. Beim Ablegen wird sie wieder in die Zeilen aufgelöst,
-   in ihrer bisherigen Reihenfolge. Solange gezogen wird, speichert saveProj nicht. */
-const BUND = 'bund';
-const BUND_FLUG = 380;                               // v1.296: Dauer des Zusammenfliegens (ms)
-let bundAktiv = false;
-/* v1.248 (Jean: Reihe 1 nach Reihe 3 gezogen – Reihe 2 rückte an ihre Stelle, die
-   beiden tauschten nur): eine Reihe, die durch das Ziehen leer wird, bleibt als
-   „frei · 12 TE“ stehen, die Reihen dahinter behalten ihren Platz. Beim Anfassen
-   merkt sich ziehLeer, welche Reihen nur gezogene Zeilen hatten (mit ihren freien
-   Zeilen); leereReihenHalten setzt sie nach dem Ablegen wieder ein. */
-let ziehLeer = null;
-function leereReihen(bewegt){
-  const reihen = new Map();
-  nummernPlan().forEach(q => {
-    const r = Math.ceil(q.no / ROW_SIZE);
-    if(!reihen.has(r)) reihen.set(r, {r, belegt:[], frei:[]});
-    if(istFrei(q.c)) reihen.get(r).frei.push(q.c); else if(q.te > 0) reihen.get(r).belegt.push(q.c);
-  });
-  return [...reihen.values()].filter(x => x.belegt.length && x.belegt.every(c => bewegt.includes(c)));
-}
-function leereReihenHalten(liste, leer, gezogen, zielR){
-  if(!leer || !leer.length) return liste;
-  let L = [...liste];
-  [...leer].sort((a, b) => a.r - b.r).forEach(({r, frei}) => {
-    const L2 = L.filter(c => !frei.includes(c));
-    const start = (r - 1) * ROW_SIZE + 1;
-    const q = nummernPlan(L2).find(x => x.te > 0 && x.no >= start);
-    /* nur wenn etwas anderes in die geleerte Reihe gerückt ist – die gezogene Zeile
-       selbst darf dort bewusst abgelegt sein */
-    /* v1.249: an den Anfang einer späteren Reihe gezogen (auch „Reihe n (neu)“), bleibt
-       die geleerte Reihe frei, auch wenn sonst nur die gezogene Zeile in sie rückte */
-    if(!q || q.no !== start || (q.c === gezogen && !(zielR > r))) return;
-    L = L2;
-    L.splice(L.indexOf(q.c), 0, freiNeu(ROW_SIZE));
-  });
-  return L;
-}
-function bundMoeglich(z){
-  return ordnenWahl.has(z.dataset.ord) && planZeilen().filter(c => ordnenWahl.has(c.cid) && !istFrei(c)).length > 1;
-}
-function bundZiehen(z, e){
-  const cs = planZeilen();
-  const mit = cs.filter(c => ordnenWahl.has(c.cid) && !istFrei(c));
-  const greif = cs.find(c => c.cid === z.dataset.ord);
-  if(!greif || mit.length < 2){ ordnenZiehen(z, e); return; }
-  const vorTop = z.getBoundingClientRect().top;
-  const te = mit.reduce((n, c) => n + Math.max(1, parseInt(c.te, 10) || 1), 0);
-  const leer = leereReihen(mit);                     // v1.248
-  /* v1.290 (Designteam Paket B): „Steckdosen, Steckdosen“ sah aus wie zusammengelegt – die Karte
-     heißt „n Kreise“, darunter die einzelnen, und liegt wie ein Stapel */
-  const b = Object.assign(blankCircuit(), {cid:BUND, no:'', te:String(te), device:'ls', breaker:'', cable:'', covers:'',
-    name:`${mit.length} Kreise`, room:mit.map(c => `${circuitLabel(c) || ''} ${c.name || (istFiZeile(c) ? planFiTitel(c) : '')}`.trim()).join(' · '), bund:mit});
-  bundAktiv = true;
-  PROJ.items.splice(PROJ.items.indexOf(mit.includes(greif) ? greif : mit[0]), 0, b);
-  PROJ.items = PROJ.items.filter(it => !mit.includes(it));
-  /* die angefasste Zeile wird selbst zur Karte – neu gezeichnet verlöre iOS den Finger */
-  z.dataset.ord = BUND;
-  z.classList.add('bund');
-  const t = z.querySelector('.t'), u = z.querySelector('.s');
-  if(t){ t.textContent = b.name; const l = document.createElement('span'); l.className = 'bund-liste'; l.textContent = b.room; t.after(l); }
-  if(u) u.textContent = b.room;
-  z.classList.toggle('bund3', mit.length > 2);
-  /* v1.295 (Jean: die Anzeige sprang in ein Sammelobjekt um – die markierten sollen sichtbar
-     zusammenstapeln): Abbilder der übrigen markierten Zeilen fliegen von ihrem Platz in die Karte,
-     die Lücken, die sie hinterlassen, schließen sich weich */
-  const zeigen = !BEWEGUNG_AUS();
-  const flug = [], vorLage = new Map();
-  if(zeigen){
-    $$('#boardBody .ord-zeile, #boardBody .row-head').forEach(el => vorLage.set(el, el.getBoundingClientRect().top));
-    mit.forEach(c => {
-      if(c === greif) return;
-      const el = $(`#boardBody [data-ord="${c.cid}"]`); if(!el) return;
-      const r = el.getBoundingClientRect(), k = el.cloneNode(true);
-      k.classList.add('bund-flug');
-      Object.assign(k.style, {position:'fixed', left:r.left + 'px', top:r.top + 'px', width:r.width + 'px', height:r.height + 'px', margin:'0', zIndex:'4', pointerEvents:'none'});
-      document.body.appendChild(k); flug.push(k);
-    });
-  }
-  mit.forEach(c => { if(c !== greif){ const el = $(`#boardBody [data-ord="${c.cid}"]`); if(el) el.remove(); } });
-  bildNach(bildY() + z.getBoundingClientRect().top - vorTop);    // die Karte bleibt unter dem Finger
-  /* v1.252: ganz oben lässt sich nicht nachrollen – dann holt die erste Bewegung die
-     Karte unter den Finger, statt dass sie ein Stück darüber hängt */
-  const rest = z.getBoundingClientRect().top - vorTop;
-  const ev = Math.abs(rest) > 2 ? {clientX:e.clientX, clientY:e.clientY + rest, pointerType:e.pointerType, preventDefault:() => e.preventDefault()} : e;
-  ordnenZiehen(z, ev, leer);
-  if(!zeigen) return;
-  const ziel = z.getBoundingClientRect();
-  flug.forEach((k, i) => {
-    const r = k.getBoundingClientRect(), versatz = Math.min(i + 1, 2) * 5;   // landen als Kanten des Stapels
-    /* v1.296 (Jean: Zusammenfliegen zu schnell, Auseinandergleiten optimal): 380 ms, erst kurz vor
-       der Karte ausblenden */
-    const a = k.animate([{transform:'none', opacity:1}, {opacity:1, offset:.75}, {transform:`translate(${versatz}px, ${ziel.top + versatz - r.top}px)`, opacity:0}],
-      {duration:BUND_FLUG, easing:'cubic-bezier(.3,.7,.25,1)'});
-    a.onfinish = a.oncancel = () => k.remove();
-  });
-  /* die Zeilen dazwischen rücken weich auf (zusätzlich zu der Lage, die das Ziehen setzt) */
-  let add = false;
-  try { add = 'composite' in KeyframeEffect.prototype; } catch(err){}
-  if(add) vorLage.forEach((alt, el) => {
-    if(el === z || !el.isConnected) return;
-    const d = alt - el.getBoundingClientRect().top;
-    if(Math.abs(d) > 1) el.animate([{transform:`translateY(${d}px)`}, {transform:'translateY(0)'}], {duration:BUND_FLUG, easing:'cubic-bezier(.3,.7,.25,1)', composite:'add'});
-  });
-}
-/* Karte wieder in ihre Zeilen auflösen; steht sie am Reihenende, gilt das für alle */
-function bundAufloesen(){
-  bundAktiv = false;
-  const b = PROJ && PROJ.items.find(it => it.cid === BUND);
-  if(!b) return false;
-  const mit = b.bund || [];
-  mit.forEach(c => { if(b.amEnde) c.amEnde = true; else delete c.amEnde; });
-  PROJ.items.splice(PROJ.items.indexOf(b), 1, ...mit);
-  ordnenWahl.clear();
-  nummernAnwenden();
-  return true;
-}
+const BUND_FLUG = 380;                               // v1.296: Dauer des Zusammenfliegens der Gruppe (ms)
 
 /* v1.317 (Jean: festes Raster) – Ziehen ohne Nachrücken. Die Zeile hängt am Finger, alles andere
    bleibt stehen; wo sie herkommt, stehen ihre TE als frei da. Ihre Oberkante zeigt das Ziel: auf
@@ -8214,6 +7969,10 @@ function rasterZiehen(zeile, e){
       el.className = !q ? 'frei' : q.ziel ? 'ziel' : istFiZeile(q.c) ? 'fi' : '';
     });
   };
+  const cMap = new Map(circuits().map(c => [c.cid, c]));
+  const freiEls = [...box.querySelectorAll('.frei-te')].map(f => [f, +f.dataset.no]);
+  const kreisEls = [...box.querySelectorAll('.ord-zeile')].filter(z => z !== zeile && cMap.has(z.dataset.ord) && z.querySelector('.no'))
+    .map(z => ({z, c: cMap.get(z.dataset.ord), noEl: z.querySelector('.no'), alt: nrAlt.get(z)}));
   let y = e.clientY, lauf = 0, raf = 0, sJetzt = null, res = null;
   zeile.classList.add('zieht');
   zeile.style.transition = 'scale 140ms cubic-bezier(.34,1.4,.64,1), box-shadow 140ms ease-out';
@@ -8226,18 +7985,14 @@ function rasterZiehen(zeile, e){
     if(S === sJetzt) return;
     sJetzt = S;
     res = rasterEinsetzen(block, S);
-    const an = n => res.ok && n >= S && n < S + W;
-    box.querySelectorAll('.frei-te').forEach(f => f.classList.toggle('an', an(+f.dataset.no)));
+    /* v1.319: Elemente einmal beim Anheben gesammelt – vorher je Zielwechsel alle Zeilen gesucht */
     let ueberFrei = false;
-    box.querySelectorAll('.ord-zeile').forEach(z => {
-      if(z === zeile) return;
-      const c = circuits().find(x => x.cid === z.dataset.ord), noEl = z.querySelector('.no');
-      if(!c || !noEl) return;
-      const t = res.ok && res.neu.has(c) ? nrText(res.neu.get(c), teVon(c)) : nrAlt.get(z);
+    freiEls.forEach(([f, n]) => { const a = res.ok && n >= S && n < S + W; if(a) ueberFrei = true; if(f.classList.contains('an') !== a) f.classList.toggle('an', a); });
+    kreisEls.forEach(({z, c, noEl, alt}) => {
+      const t = res.ok && res.neu.has(c) ? nrText(res.neu.get(c), teVon(c)) : alt;
       if(noEl.textContent !== t) noEl.textContent = t;
-      z.classList.toggle('nr-neu', t !== nrAlt.get(z));
+      z.classList.toggle('nr-neu', t !== alt);
     });
-    ueberFrei = res.ok && [...box.querySelectorAll('.frei-te.an')].length > 0;
     zeile.classList.toggle('ueber-frei', ueberFrei);
     zeile.classList.toggle('kein-platz', !res.ok);
     const noS = zeile.querySelector('.no');
@@ -8291,590 +8046,10 @@ function rasterZiehen(zeile, e){
   document.addEventListener('pointerup', ende);
   document.addEventListener('pointercancel', ende);
 }
-/* Ziehen am Griff: die Zeile hängt am Finger und gleitet mit (v1.195, Jean:
-   vorher sprang sie von Platz zu Platz), die übrigen Zeilen rücken weich zur
-   Seite. Am oberen und unteren Rand rollt die Liste mit. Gerechnet wird mit
-   den Lagen beim Anfassen; übernommen wird beim Loslassen. */
-function ordnenZiehen(zeile, e, leerBund){
-  e.preventDefault();
-  const box = $('#boardBody'), m = bild();
-  const zeilen = [...box.querySelectorAll('.ord-zeile')];
-  const von = zeilen.indexOf(zeile);
-  if(von < 0) return;
-  {
-    const sb = planZeilen().find(c => c.cid === zeile.dataset.ord);
-    ziehLeer = leerBund || (sb && !istFrei(sb) ? leereReihen([sb]) : null);   // v1.248
-  }
-  /* v1.247 (Jean): auch in Reihen, die es noch nicht gibt – unter der letzten Reihe
-     steht beim Ziehen „Reihe n (neu)“; darunter losgelassen beginnt die Zeile sie */
-  let neuR = 0;
-  {
-    const sb = planZeilen().find(c => c.cid === zeile.dataset.ord);
-    const pl = nummernPlan(leereReihenHalten(planZeilen().filter(c => c !== sb), ziehLeer, sb)).filter(q => q.te > 0);
-    /* v1.298: auch wenn nichts zurückbleibt (die einzige Reihe ganz gezogen) */
-    if(sb && !istFrei(sb) && (pl.length || (ziehLeer || []).length)){
-      const l = pl[pl.length - 1];
-      /* v1.249 (Jean: nur Reihe 2 nach Reihe 3 ging nicht): eine geleerte letzte Reihe zählt mit */
-      neuR = Math.max(l ? Math.ceil((l.no + l.te - 1) / ROW_SIZE) : 0, ...(ziehLeer || []).map(x => x.r)) + 1;
-      const k = document.createElement('div');
-      k.className = 'row-head neu'; k.dataset.r = String(neuR); k.textContent = `Reihe ${neuR} (neu)`;
-      zeilen[zeilen.length - 1].after(k);
-      /* v1.310 (Jean: in einer leeren Reihe ließ sich ein Kreis nicht positionieren, er blieb am
-         Anfang): beim Ziehen stehen auch die offenen TE hinter dem letzten Eintrag und die neue
-         Reihe als freie Bereiche mit Stufen da. Sie sind vorläufig (tmp) und verschwinden beim
-         Ablegen; was in ihnen abgelegt wird, bekommt echte freie TE davor. */
-      const P = nummernPlan().filter(q => q.te > 0), endNo = P.length ? P[P.length - 1].bis : 0;
-      const offenTe = endNo % ROW_SIZE ? ROW_SIZE - endNo % ROW_SIZE : 0;
-      const t1 = offenTe ? Object.assign(freiNeu(1, true), {tmp:true, no:String(endNo + 1)}) : null;
-      const t2 = Object.assign(freiNeu(ROW_SIZE), {tmp:true, no:String(endNo + offenTe + 1)});
-      const pz = planZeilen(), letzt = pz[pz.length - 1];
-      PROJ.items.splice(PROJ.items.indexOf(letzt) + 1, 0, ...[t1, t2].filter(Boolean));
-      const tmpZeile = (t, n, text) => {
-        const d = document.createElement('div');
-        d.className = 'list-item ord-zeile ord-frei ord-tmp'; d.dataset.ord = t.cid;
-        d.innerHTML = `<span class="ord-wahl" aria-hidden="true"></span><span class="no">${esc(n > 1 ? `${t.no}–${+t.no + n - 1}` : t.no)}</span>`
-          + `<span class="body"><span class="t">frei</span><span class="s">${esc(text)}</span></span><span class="ord-griff" aria-hidden="true">≡</span>`;
-        return d;
-      };
-      if(t1){ const d = tmpZeile(t1, offenTe, `${offenTe} TE · bis Reihenende`); k.before(d); zeilen.push(d); }
-      const d2 = tmpZeile(t2, ROW_SIZE, `${ROW_SIZE} TE`); k.after(d2); zeilen.push(d2);
-    }
-  }
-  /* v1.234 (Jean): über freiem Platz wird in TE-Stufen gezogen – der Block wird
-     dafür höher (etwa 8 mm je TE); die gezogene Zeile bleibt unter dem Finger.
-     v1.288 (Designteam, Jean 5 ja): erst, wenn der Finger in die Nähe kommt – vorher
-     wuchs beim Anheben die ganze Liste, alles darunter rutschte. Ein Block über dem
-     Finger wächst nach oben (die Liste rollt um denselben Betrag mit), einer darunter
-     nach unten; entfernt sich der Finger, schrumpft er wieder. */
-  box.style.position = 'relative';                   // Lagen über offsetTop: ohne transform/scale
-  const selbst = planZeilen().find(c => c.cid === zeile.dataset.ord);
-  const zc = new Map(planZeilen().map(c => [c.cid, c]));   // v1.288: einmal statt je Fingerbewegung
-  const freiW = new Map();                           // Index → Breite des freien Blocks beim Ziehen (v1.243)
-  if(!istFrei(selbst)) zeilen.forEach((z, i) => {
-    if(i === von || !z.classList.contains('ord-frei')) return;
-    const f = zc.get(z.dataset.ord), lg = f ? freiLage(planZeilen(), selbst, f) : null;   // v1.310
-    if(lg && lg.w >= 1) freiW.set(i, {f, w:lg.w, a:lg.a});
-  });
-  let ausgleich = 0;                                 // v1.240: beim Loslassen wieder abziehen
-  const g0 = e.clientY - zeile.getBoundingClientRect().top;   // Griffpunkt in der Zeile
-  const elems = [...box.children].filter(el => el.classList.contains('ord-zeile') || el.classList.contains('row-head'));
-  let lagen, elLagen, koepfe, koepfeNach, dMin, dMax, y0, boxTop0;
-  /* liegt die gezogene Zeile schon unter einem Element mit Mitte c? (nach = es stand darunter) – v1.293 */
-  const unter = (c, nach) => nach ? mitteJetzt > c - lagen[von].h / 2 : mitteJetzt >= c + lagen[von].h / 2;
-  const messen = () => {
-    boxTop0 = box.getBoundingClientRect().top + bildY();
-    const lage = el => ({top:boxTop0 + el.offsetTop, h:el.offsetHeight});
-    lagen = zeilen.map(lage);
-    elLagen = new Map(elems.map(el => [el, lage(el)]));
-    /* v1.230: die Reihen-Überschriften entscheiden, ob eine Zeile vor dem ersten Kreis
-       einer Reihe diese beginnt (unter der Überschrift losgelassen) oder die Reihe
-       davor abschließt (darüber) */
-    koepfe = {}; koepfeNach = {};
-    box.querySelectorAll('.row-head[data-r]').forEach(k => { const q = lage(k); koepfe[k.dataset.r] = q.top + q.h / 2;
-      koepfeNach[k.dataset.r] = !!(zeile.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING); });
-    /* v1.248: nicht über die Liste hinaus – sonst wuchs die Seite unter dem Finger
-       immer weiter, und am Rand rollte es ins Leere (Ziehen in die neue Reihe) */
-    const erstes = elLagen.get(elems[0]), letztes = elLagen.get(elems[elems.length - 1]);
-    dMin = erstes ? erstes.top - lagen[von].top - lagen[von].h / 2 : -Infinity;
-    dMax = letztes ? letztes.top + letztes.h + lagen[von].h - (lagen[von].top + lagen[von].h / 2) : Infinity;
-    y0 = g0 + lagen[von].top;                        // v1.234: Griffpunkt an der Zeile
-  };
-  messen();
-  let mitteJetzt = lagen[von].top + lagen[von].h / 2;
-  /* v1.231 (Jean: vor dem Loslassen nicht erkennbar, ob es in die nächste Reihe
-     rutscht): Ziel laufend an der Zeile zeigen, die Reihe leuchtet, die sie beginnt */
-  /* v1.242 (Jean): statt des Schilds ein Platzhalter in der Liste, dort wo die Zeile
-     landet; dazu laufen alle Nummern mit, freie Blöcke zeigen eine TE-Skala */
-  /* v1.293 (Jean: der gestrichelte Platzhalter wirkte nervös): entfällt – die Lücke, die sich beim
-     Ausweichen öffnet, zeigt das Ziel */
-  const nrAlt = new Map(zeilen.map(z => [z, (z.querySelector('.no') || {}).textContent]));
-  const kopfEl = {};
-  box.querySelectorAll('.row-head[data-r]').forEach(k => { kopfEl[k.dataset.r] = k; });
-  /* v1.234: liegt die Mitte der gezogenen Zeile über einem freien Block, zählt die
-     Höhe darin in TE (k freie TE davor) */
-  const imFrei = () => {
-    if(istFrei(selbst)) return null;
-    const te = Math.max(1, parseInt(selbst.te, 10) || 1);
-    for(const [i, {f, w, a}] of freiW){
-      if(mitteJetzt < lagen[i].top || mitteJetzt >= lagen[i].top + lagen[i].h) continue;
-      const kmax = Math.max(0, w - te);
-      /* v1.243: jede TE ein Streifen – Finger auf Streifen k, so weit die Zeile passt;
-         v1.292: gezählt im Innern des Blocks (ohne den Rand oben und unten) */
-      const pd = offen.has(i) ? freiRand : 0, iTop = lagen[i].top + pd, iH = Math.max(1, lagen[i].h - 2 * pd);
-      const k = Math.max(0, Math.min(kmax, Math.floor((mitteJetzt - iTop) / iH * w)));
-      /* v1.252: Zielreihe nach der Lage des Blocks; v1.310: so, wie er ohne die gezogene Zeile steht */
-      return {f, i, k, zr: Math.ceil((a + k) / ROW_SIZE)};
-    }
-    return null;
-  };
-  /* v1.288 (Designteam, Jean 4 ja): die Zwischenstufe (mittleres Drittel einer Zeile =
-     „1 frei davor“, v1.235) entfällt – die Zielangabe sprang bei jeder Zeile hin und her,
-     und es entstanden ungewollte freie TE. Freien Platz gibt es über „+ Frei“ oder über
-     einen vorhandenen freien Block. */
-  const wohin = () => {
-    const fr = imFrei();
-    if(fr) return {ids: zeilen.map(z => z.dataset.ord), r: 0, anfang: null, ende: null, frei: fr};
-    const ids = zeilen.map(z => z.dataset.ord);
-    ids.splice(ziel, 0, ids.splice(von, 1)[0]);
-    const nach = zc.get(ids[ids.indexOf(zeile.dataset.ord) + 1]);
-    const nn = nach ? parseInt(nach.no, 10) : NaN;
-    let r = isFinite(nn) && nn > 1 && (nn - 1) % ROW_SIZE === 0 ? (nn - 1) / ROW_SIZE + 1 : 0;
-    let anfang = r && koepfe[r] != null && unter(koepfe[r], koepfeNach[r]) ? zeile.dataset.ord : null;
-    if(!nach && neuR && koepfe[neuR] != null && unter(koepfe[neuR], koepfeNach[neuR])){ r = neuR; anfang = zeile.dataset.ord; }   // v1.247
-    /* v1.232: direkt hinter „bis Reihenende“ (oder hinter einem Kreis am Reihenende)
-       und nicht unter die nächste Überschrift gezogen – ans Ende der Reihe */
-    const voll = ordnenVollstaendig(ids, zeile.dataset.ord), v = zc.get(voll[voll.indexOf(zeile.dataset.ord) - 1]);
-    const ende = !anfang && !istFrei(selbst) && v && v !== selbst && ((istFrei(v) && v.rest) || (!istFrei(v) && v.amEnde)) ? zeile.dataset.ord : null;
-    /* v1.310 (Jean: Kreis in eine leere Reihe gezogen – Reihen dahinter verrutschten): unter der
-       Überschrift einer Reihe, die mit freien TE beginnt, gehört die Zeile auf deren erste TE; an
-       den vorläufigen Bereichen am Ende ebenso (davor: erste, dahinter: letzte TE) */
-    if(!istFrei(selbst)){
-      const ix = ids.indexOf(zeile.dataset.ord), vz = zc.get(ids[ix - 1]), nz = zc.get(ids[ix + 1]);
-      const blk = c => [...freiW].find(([, v]) => v.f === c);
-      const teS = Math.max(1, parseInt(selbst.te, 10) || 1);
-      /* auch knapp über der Überschrift: landete die Zeile genau am Anfang des freien Blocks, schob sie
-         ihn sonst vor sich her (die Reihen dahinter rückten) */
-      const amBlock = c => { const v = blk(c); if(!v) return false;
-        const voll = ordnenVollstaendig(ids, zeile.dataset.ord).map(id => zc.get(id)).filter(Boolean), q = nummernPlan(voll).find(x => x.c === selbst);
-        return !!q && q.no === v[1].a; };
-      const nbOk = nz && istFrei(nz) && (anfang || nz.tmp || amBlock(nz));
-      /* hinter einem vorläufigen Bereich (auch unter allem): auf seine letzte TE – sonst zeigte die Anzeige
-         eine Nummer dahinter, die es nach dem Ablegen nicht gibt */
-      const vb = vz && vz.tmp && !(nbOk && anfang) ? blk(vz) : null;
-      if(vb) return {ids, r: 0, anfang: null, ende: null, frei: {f: vz, i: vb[0], k: Math.max(0, vb[1].w - teS), zr: Math.ceil((vb[1].a + Math.max(0, vb[1].w - teS)) / ROW_SIZE)}};
-      const nb = nbOk ? blk(nz) : null;
-      if(nb) return {ids, r: 0, anfang: null, ende: null, frei: {f: nz, i: nb[0], k: 0, zr: Math.ceil(nb[1].a / ROW_SIZE)}};
-    }
-    return {ids, r, anfang, ende, luecke: false};
-  };
-  /* gedachte Reihenfolge zum Ziel w – wie ordnenUebernehmen bzw. ordnenFreiUebernehmen */
-  const gedacht = w => {
-    const war = selbst.amEnde;
-    let voll;
-    if(w.frei) voll = freiEinsetzenListe(planZeilen(), selbst, w.frei.f, w.frei.k);
-    else {
-      voll = ordnenVollstaendig(w.ids, zeile.dataset.ord).map(id => zc.get(id)).filter(Boolean);
-      if(w.anfang){ const i = voll.indexOf(selbst), v = voll[i - 1]; if(i > 0 && !(istFrei(v) && v.rest)) voll.splice(i, 0, freiNeu(1, true)); }
-      if(w.ende) selbst.amEnde = true; else delete selbst.amEnde;   // v1.232: gedacht ans Reihenende
-    }
-    /* v1.310: im freien Block bleiben alle Nummern fest – die geleerte Reihe hält sich selbst */
-    const plan = nummernPlan(w.frei && selbst.cid !== BUND ? voll : leereReihenHalten(voll, ziehLeer, selbst, w.frei ? w.frei.zr : w.anfang ? w.r : 0));   // v1.248, v1.249, v1.252
-    if(war) selbst.amEnde = war; else delete selbst.amEnde;
-    return plan;
-  };
-  const nrText = p => p.bis > p.no ? p.no + '–' + p.bis : String(p.no);
-  /* v1.242: TE-Skala in jedem freien Block – je Stufe die Nummer, die die Zeile dort bekäme;
-     v1.288 sichtbar nur, solange der Block offen ist (.offen) */
-  const skalen = new Map();
-  if(freiW.size){
-    freiW.forEach(({f, w, a}, i) => {
-      /* v1.243 (Jean): jede TE einzeln, mit ihrer Nummer (so wie sie ohne die gezogene Zeile läge, v1.310) */
-      const ab = a;
-      const sk = document.createElement('div');
-      sk.className = 'frei-skala';
-      for(let k = 0; k < w; k++){
-        const st = document.createElement('div');
-        st.className = 'stufe';
-        st.style.top = (k * 100 / w) + '%'; st.style.height = (100 / w) + '%';
-        st.innerHTML = `<span>${esc(String(ab + k))}</span>`;
-        sk.appendChild(st);
-      }
-      zeilen[i].appendChild(sk);
-      skalen.set(i, sk);
-    });
-  }
-  const sEl = zeile.querySelector('.s');
-  /* v1.305 (Bewegungskonzept E2, Jean ja): beim Ziehen zeigt ein Lineal die Zielreihe – zwölf TE,
-     belegt grau, FI dunkler, frei schraffiert, grün, wo die gezogene Zeile landet. Es steht oben
-     über der Liste und weicht nach unten aus, wenn der Finger oben ist. */
-  const lineal = istFrei(selbst) ? null : document.createElement('div');
-  const leiste = (() => { const n = $('#bereiche'); return n && !n.hidden && n.offsetHeight ? n : null; })();
-  if(lineal){
-    lineal.className = 'reihen-lineal';
-    lineal.setAttribute('aria-hidden', 'true');
-    lineal.innerHTML = `<div class="rl-kopf"><span class="rl-r"></span><b class="rl-nr"></b></div><div class="rl-te">${'<i></i>'.repeat(ROW_SIZE)}</div>`;
-    /* v1.315 (Jean): fest in der Bereichsleiste statt oben/unten über der Liste; ohne Leiste wie bisher */
-    if(leiste){
-      lineal.classList.add('in-leiste');
-      const lb = leiste.getBoundingClientRect(), b = box.getBoundingClientRect();
-      const nurListe = !!$('.app.split');          // iPad quer: nur über der Listenspalte
-      lineal.style.left = (nurListe ? Math.max(0, b.left - lb.left) : 0) + 'px';
-      lineal.style.width = (nurListe ? Math.min(b.width, lb.width) : lb.width) + 'px';
-      leiste.appendChild(lineal);
-      requestAnimationFrame(() => { lineal.classList.add('an'); leiste.classList.add('lineal-an'); });
-    } else document.body.appendChild(lineal);
-  }
-  const linealMalen = (plan, p) => {
-    if(!lineal || !p) return;
-    const r = Math.ceil(p.no / ROW_SIZE);
-    lineal.querySelector('.rl-r').textContent = `Reihe ${r}`;
-    lineal.querySelector('.rl-nr').textContent = '→ ' + nrText(p);
-    [...lineal.querySelector('.rl-te').children].forEach((el, k) => {
-      const n = (r - 1) * ROW_SIZE + k + 1, q = plan.find(x => x.te > 0 && n >= x.no && n <= x.bis);
-      el.className = !q || istFrei(q.c) ? 'frei' : q.c === selbst ? 'ziel' : istFiZeile(q.c) ? 'fi' : '';
-    });
-  };
-  let linealUnten = null;
-  const linealSetzen = () => {
-    if(!lineal || leiste) return;
-    const k = kanten(), b = box.getBoundingClientRect();
-    const unten = y < k.oben + (k.unten - k.oben) * 0.4;
-    lineal.style.left = (b.left + 4) + 'px'; lineal.style.width = Math.max(200, b.width - 8) + 'px';
-    if(unten === linealUnten) return;
-    linealUnten = unten;
-    lineal.style.top = unten ? '' : (k.oben + 8) + 'px';
-    lineal.style.bottom = unten ? (innerHeight - k.unten + 8) + 'px' : '';
-    lineal.classList.add('an');
-  };
-  const zielZeigen = w => {
-    Object.entries(kopfEl).forEach(([r, k]) => k.classList.toggle('ziel', !!w.anfang && +r === w.r));
-    const plan = gedacht(w), p = plan.find(x => x.c === selbst);
-    const qVon = new Map(plan.map(x => [x.c, x]));
-    /* alle Nummern laufen mit; was sich ändert, ist hervorgehoben (v1.288: nur Geändertes schreiben) */
-    zeilen.forEach(z => {
-      const c = zc.get(z.dataset.ord), q = c && qVon.get(c), noEl = z.querySelector('.no');
-      if(!noEl || !q || (istFrei(c) && q.te < 1)) return;
-      const t = nrText(q);
-      if(noEl.textContent !== t) noEl.textContent = t;
-      z.classList.toggle('nr-neu', z !== zeile && t !== nrAlt.get(z));
-    });
-    const teS = Math.max(1, parseInt(selbst.te, 10) || 1);   // v1.243: alle Streifen, die die Zeile belegt
-    skalen.forEach((sk, i) => [...sk.children].forEach((st, k) => st.classList.toggle('an', !!w.frei && w.frei.i === i && k >= w.frei.k && k < w.frei.k + teS)));
-    zeile.classList.toggle('ueber-frei', !!w.frei);
-    /* das Ziel steht auch in der Unterzeile der gezogenen Zeile – der Platzhalter liegt
-       oft genau unter dem Finger; die Bezeichnung bleibt frei */
-    linealMalen(plan, p);
-    const text = p && !istFrei(selbst) ? `→ ${nrText(p)} · Reihe ${Math.ceil(p.no / ROW_SIZE)}` : '';
-    const extra = w.frei && w.frei.k ? ` · ${w.frei.k} frei davor` : '';
-    if(sEl && text) sEl.innerHTML = `<b class="zieh-text">${esc(text + extra)}</b>`;
-  };
-  const abstand = zeilen.length > 1 ? Math.max(0, lagen[1].top - lagen[0].top - lagen[0].h) : 8;
-  let y = e.clientY, ziel = von, lauf = 0, schluessel = '', rafMalen = 0;
-  zeile.classList.add('zieht');
-  /* v1.288 (Designteam): die Zeile folgt dem Finger ohne Verzögerung (transform), hebt sich
-     aber mit kleinem Federn an (scale/Schatten); die übrigen weichen federnd aus */
-  const ueberg = 'scale 140ms cubic-bezier(.34,1.4,.64,1), box-shadow 140ms ease-out';
-  zeile.style.transition = ueberg;
-  /* v1.305 (Bewegungskonzept E3, Jean ja): das Einrasten über freien Blöcken (v1.291) entfällt –
-     die Zeile blieb stehen und sprang dann in Stufen, der Finger löste sich sichtbar von ihr.
-     Die Zeile folgt immer dem Finger; welche TE sie belegt, zeigen Skala und Lineal. */
-  /* v1.242: auch Überschriften rücken; v1.292: Übergang je nach Bewegung in ausweichen() */
-  /* freie Blöcke in der Nähe des Fingers öffnen, entfernte schließen (v1.288) */
-  const offen = new Map();                           // Index → Ausgleich, um den gerollt wurde
-  /* v1.292 (Jean: um die letzte TE einer Reihe zu erreichen, ragte die Zeile optisch schon in die
-     nächste Reihe): oben und unten so viel Rand, dass die Zeile auch auf der ersten und letzten
-     Stufe ganz im Block steht */
-  const freiRand = Math.max(0, (lagen[von].h - FREI_STUFE) / 2);
-  /* v1.305 (Bewegungskonzept, Messung: beim Öffnen sprang alles darunter in einem Bild um gut 100 px):
-     öffnet oder schließt sich ein Block, gleiten die übrigen Zeilen von ihrer alten Lage auf dem
-     Bildschirm an die neue (200 ms, zusätzlich zum Ausweichen), der Block wächst sichtbar auf. */
-  let addGeht = false;
-  try { addGeht = 'composite' in KeyframeEffect.prototype; } catch(err){}
-  const naehe = () => {
-    if(!freiW.size) return false;
-    const n = lagen[von].h;
-    let geaendert = false, vorher = null, sc0 = 0;
-    freiW.forEach(({w}, i) => {
-      /* v1.310: + 2 – unter dem letzten Block steht die Zeile am Listenende genau auf dieser Grenze; der
-         Block klappte zu, die Liste wurde kürzer und die Zeile sprang um seine Höhe */
-      const l = lagen[i], nah = mitteJetzt >= l.top - n && mitteJetzt < l.top + l.h + n + 2;
-      if(nah === offen.has(i) || w < 2) return;
-      if(!vorher){ vorher = new Map(elems.map(el => [el, el.offsetTop])); sc0 = bildY(); }
-      const z = zeilen[i], hVor = z.offsetHeight;
-      const oben = l.top + l.h / 2 < mitteJetzt;     // Block über dem Finger: wächst nach oben
-      const sk = skalen.get(i);
-      if(nah){ z.style.minHeight = Math.max(hVor, w * FREI_STUFE + 2 * freiRand) + 'px'; z.classList.add('offen'); if(sk){ sk.style.top = freiRand + 'px'; sk.style.bottom = freiRand + 'px'; } }
-      else { z.style.minHeight = ''; z.classList.remove('offen'); if(sk){ sk.style.top = ''; sk.style.bottom = ''; } }
-      const dh = z.offsetHeight - hVor;
-      let comp = 0;
-      if(nah && oben){ const vor = bildY(); bildNach(vor + dh); comp = bildY() - vor; }
-      if(!nah){ comp = -(offen.get(i) || 0); if(comp){ const vor = bildY(); bildNach(vor + comp); comp = bildY() - vor; } }
-      ausgleich += comp;
-      if(nah) offen.set(i, comp); else offen.delete(i);
-      if(nah && dh > 0 && !BEWEGUNG_AUS() && z.animate)
-        z.animate([{clipPath: oben ? `inset(${dh}px 0 0 0 round 8px)` : `inset(0 0 ${dh}px 0 round 8px)`}, {clipPath:'inset(0 0 0 0 round 8px)'}], {duration:240, easing:'cubic-bezier(.4,0,.2,1)'});
-      geaendert = true;
-    });
-    if(geaendert){
-      if(addGeht && vorher && !BEWEGUNG_AUS()){
-        const dsc = bildY() - sc0;
-        elems.forEach(el => {
-          if(el === zeile) return;
-          const d = (el.offsetTop - vorher.get(el)) - dsc;
-          if(Math.abs(d) <= 1) return;
-          const r = el.getBoundingClientRect();        // nur, was im Bild oder knapp daneben liegt
-          if(r.bottom > -300 && r.top < innerHeight + 300)
-            el.animate([{transform:`translateY(${-d}px)`}, {transform:'translateY(0px)'}], {duration:240, easing:'cubic-bezier(.4,0,.2,1)', composite:'add'});
-        });
-      }
-      messen(); schluessel = '';
-    }
-    return geaendert;
-  };
-  let freiJetzt = null;
-  /* v1.305 (Bewegungskonzept E1, Jean ja): Nachbarn weichen ganz aus, sobald die gezogene Zeile
-     sie sichtbar kreuzt (Schwelle wie v1.293), in einer weichen Bewegung von 200 ms – statt
-     stufenlos mit jedem Fingerweg (v1.292), was zäh wirkte. Über einem freien Block bleibt, was
-     schon ausgewichen ist (vorher glitt alles zurück, das Ziel fiel um eins zurück); der Block
-     selbst steht, in ihm zeigt die Skala die TE. */
-  /* liegt el (Lage L, stand es vor dem Ziehen darunter: nach) im Ergebnis vor der gezogenen Zeile?
-     Freie Blöcke gelten erst an ihrer Kante als gekreuzt – in ihnen wird nach TE gewählt (v1.305,
-     Jean: die freien TE einzeln anwählen, den Block nicht als Ganzes überspringen) */
-  const freiEl = new Set([...freiW.keys()].map(i => zeilen[i]));
-  const davor = (el, L, nach) => freiEl.has(el)
-    ? (nach ? mitteJetzt >= L.top + L.h : mitteJetzt >= L.top)
-    : unter(L.top + L.h / 2, nach);
-  const verschub = new Map();
-  const ausweichen = () => {
-    const H = lagen[von].h, platz = H + abstand, d0 = elems.indexOf(zeile);
-    const fi = freiJetzt ? elems.indexOf(zeilen[freiJetzt.i]) : -1;
-    elems.forEach((el, i) => {
-      if(el === zeile) return;
-      let sh = 0;
-      if(fi >= 0){
-        if(i > d0 && i < fi) sh = -platz;            // zwischen Herkunft und Block (Block darunter)
-        else if(i < d0 && i > fi) sh = platz;        // ebenso, Block darüber
-      } else {
-        if(davor(el, elLagen.get(el), i > d0) === (i > d0)) sh = i > d0 ? -platz : platz;
-      }
-      const alt = verschub.get(el) || 0;
-      if(sh === alt) return;
-      el.style.transition = 'transform 200ms cubic-bezier(.2,.8,.2,1)';
-      el.style.transform = sh ? `translateY(${sh}px)` : '';
-      verschub.set(el, sh);
-    });
-  };
-  const malen = () => {
-    let d = Math.max(dMin, Math.min(dMax, y + bildY() - y0));
-    mitteJetzt = lagen[von].top + d + lagen[von].h / 2;
-    if(naehe()){ d = Math.max(dMin, Math.min(dMax, y + bildY() - y0)); mitteJetzt = lagen[von].top + d + lagen[von].h / 2; }
-    const mitte = mitteJetzt;
-    /* v1.293 (Jean, Video: die Zeile stand schon sichtbar zwischen den Kreisen und schnappte doch
-       zurück): das Ziel springt, wo sich die Zeilen sichtbar kreuzen – eine halbe Zeilenhöhe vor
-       der Mitte des Nachbarn, wenn dieser halb ausgewichen ist (ausweichen() ist darauf abgestimmt) */
-    ziel = lagen.filter((l, i) => i !== von && davor(zeilen[i], l, i > von)).length;   // v1.305: freie Blöcke an der Kante
-    zeile.style.transform = `translateY(${d}px)`;
-    /* v1.288 (Designteam: jede Fingerbewegung rechnete die ganze Liste neu – auf dem
-       iPhone fiel bei vielen Zeilen jedes 3.–5. Bild aus): neu gerechnet wird nur, wenn
-       sich das Ziel ändert */
-    const fr = imFrei();
-    const koepfeDrueber = Object.keys(koepfe).filter(r => unter(koepfe[r], koepfeNach[r])).length;
-    const sch = [ziel, fr ? fr.i + ':' + fr.k : '', koepfeDrueber].join('|');
-    linealSetzen();
-    if(sch === schluessel){ ausweichen(); return; }
-    schluessel = sch;
-    const w = wohin();
-    freiJetzt = w.frei || null;                      // v1.305: im freien Block bleibt stehen, was schon auswich
-    zielZeigen(w);
-    ausweichen();
-  };
-  const kanten = () => {
-    const r = m.getBoundingClientRect();
-    let u = r.bottom;
-    $$('.view.active .actionbar').forEach(a => { const q = a.getBoundingClientRect(); if(q.height && q.top < u) u = q.top; });
-    return {oben: r.top, unten: u};
-  };
-  /* v1.288 (Designteam: am Rand verlor die Karte den Finger um bis zu 160 px): Rollen
-     nach Zeit statt je Bild (gleich schnell bei 60 und 120 Hz), läuft über 300 ms an,
-     wächst mit der Tiefe in der Randzone, höchstens ~900 px/s – und hört auf, sobald die
-     Karte am Anfang oder Ende der Liste ansteht */
-  let tVor = 0, randSeit = 0;
-  const rand = t => {
-    const dt = tVor ? Math.min(50, t - tVor) : 16; tVor = t;
-    const k = kanten(), zone = 70;
-    const tief = y < k.oben + zone ? y - (k.oben + zone) : y > k.unten - zone ? y - (k.unten - zone) : 0;
-    const dJetzt = y + bildY() - y0;
-    const ansteht = (tief > 0 && dJetzt >= dMax) || (tief < 0 && dJetzt <= dMin);
-    if(tief && !ansteht){
-      if(!randSeit) randSeit = t;
-      const anlauf = Math.min(1, (t - randSeit) / 300), f = Math.min(1, Math.abs(tief) / zone);
-      const schritt = Math.max(1, 900 * f * f * anlauf * dt / 1000);
-      const vor = bildY(); bildNach(vor + Math.sign(tief) * schritt); if(bildY() !== vor) malen();
-    } else randSeit = 0;
-    lauf = requestAnimationFrame(rand);
-  };
-  lauf = requestAnimationFrame(rand);
-  /* v1.288: je Bild einmal rechnen, nicht je Fingerereignis – die Zeile selbst folgt sofort */
-  const mv = ev => {
-    y = ev.clientY;
-    zeile.style.transform = `translateY(${Math.max(dMin, Math.min(dMax, y + bildY() - y0))}px)`;
-    if(!rafMalen) rafMalen = requestAnimationFrame(() => { rafMalen = 0; malen(); });
-  };
-  malen();
-  const ende = () => {
-    ordnenKlickSperre = Date.now() + 400;            // v1.305: das Loslassen öffnet keinen Kreis
-    if(lineal){ lineal.classList.remove('an'); if(leiste) leiste.classList.remove('lineal-an'); setTimeout(() => lineal.remove(), 200); }
-    cancelAnimationFrame(lauf);
-    if(rafMalen){ cancelAnimationFrame(rafMalen); rafMalen = 0; }
-    malen();
-    document.removeEventListener('pointermove', mv);
-    document.removeEventListener('pointerup', ende);
-    document.removeEventListener('pointercancel', ende);
-    const w = wohin();
-    /* v1.288 (Designteam, Jean 2 ja: nach dem Gleiten in den Platzhalter baute sich die
-       Liste 0,2 s später ohne Übergang neu – Zeilen sprangen um 20–110 px): sofort
-       übernehmen; alle sichtbaren Zeilen, auch die gezogene, gleiten von ihrer Lage auf
-       dem Bildschirm an den neuen Platz, die gezogene setzt sich dabei ab. Eine Gruppe
-       fächert aus der Karte auf. */
-    const vorher = sanftMessen();
-    const gehoben = new Set([zeile.dataset.ord]);
-    if(vorher){
-      const t = vorher.get(zeile.dataset.ord) != null ? vorher.get(zeile.dataset.ord) : zeile.getBoundingClientRect().top;
-      const b = selbst && selbst.cid === BUND ? selbst.bund || [] : [];
-      b.forEach(c => { vorher.set(c.cid, t); gehoben.add(c.cid); });
-    }
-    const leuchten = selbst && selbst.cid === BUND ? (selbst.bund || []).map(c => c.cid) : [zeile.dataset.ord];
-    const fertig = () => setTimeout(() => leuchten.forEach(cid => zeileLeuchten(cid)), BEWEGUNG_AUS() ? 0 : 230);   // wie nach „+ Gerät“
-    /* v1.239 (Jean: nach dem Verschieben eines FI sprang die Liste auf dem iPhone nach oben) */
-    /* v1.247: die Gruppe bleibt bis zum Übernehmen eine Karte, dann löst saveProj sie auf */
-    if(w.frei) lageHalten(() => { bundAktiv = false; ordnenFreiUebernehmen(selbst, w.frei.f, w.frei.k, w.frei.zr); }, ausgleich, vorher || false, gehoben);
-    else lageHalten(() => { bundAktiv = false; ordnenUebernehmen(w.ids, w.anfang, zeile.dataset.ord, !!w.ende, false, w.anfang ? w.r : 0); }, ausgleich, vorher || false, gehoben);
-    fertig();
-  };
-  document.addEventListener('pointermove', mv);
-  document.addEventListener('pointerup', ende);
-  document.addEventListener('pointercancel', ende);
-}
-/* v1.234: Zeile in einen freien Block setzen – k freie TE davor, der Rest dahinter
-   („bis Reihenende“ bleibt anpassbar; reicht die Zeile bis ans Ende, steht sie
-   dort fest wie in v1.232). Setzt selbst.amEnde; liefert die neue Reihenfolge. */
-const FREI_STUFE = 30;
+const FREI_STUFE = 30;                               // Höhe einer freien TE in der Liste (px)
 const GRIFF_HALTEN = 180;                            // v1.240: so lange halten, bis die Zeile mitgeht (ms; v1.305 statt 250)
 const ZEILE_HALTEN = 400;                            // v1.305: lange Drücken auf der Zeile selbst
 let ordnenKlickSperre = 0;                           // v1.305: bis dahin öffnet ein Tipp keinen Kreis (nach dem Ziehen)
-/* v1.310 (Jean: in einer leeren Reihe positionieren; Reihen dahinter verrutschten): beim Ablegen in
-   freie TE bleibt jede Nummer fest. Nur die Reihe, aus der die Zeile kommt, rückt zusammen und hält
-   hinten frei – so wandert nichts in eine andere Reihe. freiLage liefert Anfang und Breite eines
-   freien Blocks, wenn die gezogene Zeile ihren Platz verlassen hat. */
-function freiLage(liste, selbst, f){
-  const P = nummernPlan(liste), ps = P.find(x => x.c === selbst), pf = P.find(x => x.c === f);
-  if(!pf) return null;
-  if(!ps || istFrei(selbst)) return {a: pf.no, w: pf.te};
-  const ende0 = Math.ceil(ps.no / ROW_SIZE) * ROW_SIZE;
-  let a = pf.no, w = pf.te;
-  if(pf.no > ps.no && pf.no <= ende0){ a -= ps.te; if(pf.bis >= ende0) w += ps.te; }   // rückt mit, am Reihenende wächst er
-  return {a, w};
-}
-/* Zeile auf TE k des freien Blocks f – liefert die neue Reihenfolge, gebaut aus den Nummern
-   (Lücken werden freie Zeilen: in der Reihe fest, bis zum Reihenende „bis Reihenende“) */
-function freiEinsetzenListe(liste, selbst, f, k){
-  const lg = freiLage(liste, selbst, f);
-  if(!lg) return liste;
-  const P = nummernPlan(liste), ps = P.find(x => x.c === selbst);
-  const ende0 = ps ? Math.ceil(ps.no / ROW_SIZE) * ROW_SIZE : 0;
-  const rueckt = p => ps && p.no > ps.no && p.no <= ende0;
-  const te = Math.max(1, parseInt(selbst.te, 10) || 1);
-  const lage = [];
-  /* freie TE, die schon vorher hinter dem letzten Kreis standen (Reserve von Hand), bleiben stehen –
-     was beim Verschieben hinter den letzten Kreis gerät, entfällt */
-  const letzterKreis = Math.max(0, ...P.filter(p => !istFrei(p.c) && p.te > 0).map(p => p.bis));
-  let schluss = 0;
-  P.forEach(p => {
-    if(p.c === selbst || p.te < 1) return;
-    if(istFrei(p.c)){ if(!p.c.tmp && p.no > letzterKreis) schluss = Math.max(schluss, rueckt(p) && p.bis < ende0 ? p.bis - ps.te : p.bis); return; }
-    lage.push({c: p.c, no: rueckt(p) ? p.no - ps.te : p.no, te: p.te});
-  });
-  lage.push({c: selbst, no: lg.a + k, te});
-  lage.sort((x, y) => x.no - y.no);
-  delete selbst.amEnde;
-  const neu = [];
-  let pos = 1;
-  const fuellen = (bis, c) => {                      // pos … bis frei machen, c folgt (oder nichts)
-    if(bis < pos) return;
-    const rA = Math.ceil(pos / ROW_SIZE), rB = Math.ceil(bis / ROW_SIZE), eA = rA * ROW_SIZE;
-    if(rA === rB){
-      /* v1.232: hinten in der Reihe – „bis Reihenende“ davor, die Zeile steht am Ende */
-      if(c && (pos - 1) % ROW_SIZE && c.no + c.te - 1 === eA && (c.c === selbst || c.c.amEnde)){
-        neu.push(freiNeu(1, true)); if(c.c === selbst) selbst.amEnde = true;
-      } else if(!c && bis === eA && (pos - 1) % ROW_SIZE) neu.push(freiNeu(1, true));
-      else neu.push(freiNeu(bis - pos + 1));
-      pos = bis + 1; return;
-    }
-    if((pos - 1) % ROW_SIZE){ neu.push(freiNeu(1, true)); pos = eA + 1; }
-    while(bis - pos + 1 >= ROW_SIZE){ neu.push(freiNeu(ROW_SIZE)); pos += ROW_SIZE; }
-    if(bis >= pos){ neu.push(freiNeu(bis - pos + 1)); pos = bis + 1; }
-  };
-  lage.forEach(e => {
-    if(e.no > pos) fuellen(e.no - 1, e);
-    if(e.c !== selbst && e.c.amEnde && neu.length && !(istFrei(neu[neu.length - 1]) && neu[neu.length - 1].rest) && !neu[neu.length - 1].amEnde) delete e.c.amEnde;
-    neu.push(e.c);
-    pos = Math.max(pos, e.no + e.te);
-  });
-  fuellen(schluss, null);
-  return neu;
-}
-function ordnenFreiUebernehmen(selbst, f, k, zielR){
-  /* v1.252 (Jean: Reihe 2 in die freie Reihe 3 gezogen – alles stand wieder am Anfang):
-     die Zielreihe gilt auch hier, die geleerte Reihe davor bleibt frei */
-  let neu = freiEinsetzenListe(planZeilen(), selbst, f, k);
-  if(selbst.cid === BUND) neu = leereReihenHalten(neu, ziehLeer, selbst, zielR);   // v1.248; v1.310 sonst halten feste Nummern die Reihen
-  ziehLeer = null;
-  PROJ.items = [...neu, ...PROJ.items.filter(it => it.kind !== 'circuit' && it.kind !== 'frei')];
-  nummernAnwenden(); saveProj(); renderBoard();
-}
-/* v1.229: ein Reihenrest ohne Breite steht nicht in der Liste – er bleibt hinter seinem Vorgänger */
-function ordnenVollstaendig(ids, bewegt){
-  ids = [...ids];
-  const alle = planZeilen().map(c => c.cid);
-  alle.filter(id => !ids.includes(id)).forEach(id => {
-    const vor = alle[alle.indexOf(id) - 1], nach = alle[alle.indexOf(id) + 1];
-    /* v1.236: wurde der Vorgänger weggezogen, bleibt der Rest vor seinem Nachfolger –
-       sonst wanderte er mit, und die ganze Reihe sprang */
-    if(vor && vor === bewegt && nach && ids.includes(nach)){ ids.splice(ids.indexOf(nach), 0, id); return; }
-    const j = vor ? ids.indexOf(vor) : -1;
-    ids.splice(j + 1, 0, id);
-  });
-  return ids;
-}
-/* v1.235 (Jean): läuft eine Reihe durch eine eingefügte freie TE über und steht
-   dahinter ein Reihenrest (die Reihe endete fest), wandert der Rest vor den ersten
-   überzähligen Kreis – der rutscht an den Anfang der nächsten Reihe, statt dass
-   die ganze nächste Reihe eine Reihe weiter springt. Liefert die neue Reihenfolge. */
-function reiheUeberlauf(liste, selbst){
-  const plan = nummernPlan(liste), i = plan.findIndex(p => p.c === selbst);
-  if(i < 0) return liste;
-  const grenze = Math.ceil(plan[i].no / ROW_SIZE) * ROW_SIZE;
-  const j = plan.findIndex((p, k) => k > i && istFrei(p.c) && p.c.rest);
-  if(j < 0 || plan[j].no <= grenze + 1) return liste;
-  const m = plan.findIndex((p, k) => k > i && k < j && p.bis > grenze);
-  if(m < 0) return liste;
-  const neu = liste.filter(c => c !== plan[j].c);
-  neu.splice(neu.indexOf(plan[m].c), 0, plan[j].c);
-  return neu;
-}
-function ordnenUebernehmen(ids, anfang, gezogen, amEnde, luecke, zielR){
-  const zeilenArt = it => it.kind === 'circuit' || it.kind === 'frei';      // v1.218: mit freien Zeilen
-  const tmpIds = new Set(PROJ.items.filter(it => it.tmp).map(it => it.cid));   // v1.310: vorläufige Bereiche
-  if(tmpIds.size){ PROJ.items = PROJ.items.filter(it => !it.tmp); ids = ids.filter(id => !tmpIds.has(id)); }
-  ids = ordnenVollstaendig(ids, gezogen);
-  const cs = ids.map(id => PROJ.items.find(c => zeilenArt(c) && c.cid === id)).filter(Boolean);
-  if(cs.length !== planZeilen().length){ renderBoard(); return; }
-  const vorher = planZeilen().map(c => c.cid).join('|');
-  let k = 0;
-  PROJ.items = PROJ.items.map(it => zeilenArt(it) ? cs[k++] : it);
-  /* v1.230: an den Anfang einer Reihe gezogen – davor „frei bis Reihenende“,
-     sonst rückte die Zeile in die Lücke am Ende der Reihe davor */
-  let neu = false;
-  /* v1.232: die gezogene Zeile steht am Reihenende oder nicht mehr */
-  const g = PROJ.items.find(c => c.kind === 'circuit' && c.cid === (gezogen || anfang));
-  if(g && !!g.amEnde !== !!amEnde){ if(amEnde) g.amEnde = true; else delete g.amEnde; neu = true; }
-  if(anfang){
-    const z = planZeilen(), i = z.findIndex(c => c.cid === anfang), vor = z[i - 1];
-    if(i > 0 && !(istFrei(vor) && vor.rest)){ PROJ.items.splice(PROJ.items.indexOf(z[i]), 0, freiNeu(1, true)); neu = true; }
-  }
-  if(luecke && g){                                   // v1.235: Zwischenstufe – eine freie TE davor
-    PROJ.items.splice(PROJ.items.indexOf(g), 0, freiNeu(1));
-    PROJ.items = [...reiheUeberlauf(planZeilen(), g), ...PROJ.items.filter(it => it.kind !== 'circuit' && it.kind !== 'frei')];
-    neu = true;
-  }
-  if(ziehLeer && g){                                 // v1.248: geleerte Reihen bleiben frei
-    const L = leereReihenHalten(planZeilen(), ziehLeer, g, zielR), alt = planZeilen();
-    if(L.length !== alt.length || L.some((c, i) => c !== alt[i])){ PROJ.items = [...L, ...PROJ.items.filter(it => it.kind !== 'circuit' && it.kind !== 'frei')]; neu = true; }
-  }
-  ziehLeer = null;
-  if(neu || planZeilen().map(c => c.cid).join('|') !== vorher) saveProj();
-  renderBoard();
-}
 
 /* --- FI, Zusammenlegen, Trennen, Entfernen --- */
 function ordnenFiTyp(){
@@ -8886,44 +8061,29 @@ function ordnenFiEinfuegen(){
   const typ = ordnenFiTyp();
   const fi = Object.assign(blankCircuit(), {no:'', device:'rcd', breaker:typ, te:poleTe(typ) || '4', name:AUTO_NAMES.rcd,
     room:'', cable:'', covers:'', cid:neueKennung('K')});
-  /* vor die erste markierte Zeile, sonst ganz nach oben – dort sitzt der FI meist */
-  const cs = planZeilen(), ziel = cs.find(c => ordnenWahl.has(c.cid)) || cs[0];
+  const cs = planZeilen(), ziel = cs.find(c => ordnenWahl.has(c.cid));
   /* v1.225 (Prüfung, Punkt 16): die markierten Leitungen kommen gleich hinter den
      neuen FI – statt vieler Züge ein paar Tipper. Was dahinter folgt, bleibt in
      seiner Reihenfolge; für den Rest gibt man den nächsten FI genauso dazu. */
   const mit = cs.filter(c => ordnenWahl.has(c.cid) && !istFrei(c) && !istFiZeile(c));
   /* v1.317 (festes Raster): mit Markierung FI und markierte Leitungen dicht ab dem Platz der ersten
      markierten (Folgende der Reihe rücken, soweit frei ist); sonst hinter die letzte belegte TE */
-  if(planProjekt()){
-    let kein = null;
-    PROJ.items.push(fi);
-    if(mit.length){
-      const res = rasterEinsetzen([fi, ...mit], parseInt(ziel.no, 10));
-      if(res.ok) rasterAnwenden(res); else { kein = res.r; rasterHinten([fi]); }
-    } else rasterHinten([fi]);
-    nummernAnwenden();
-    ordnenWahl.clear(); saveProj(); renderBoard(); zeileLeuchten(fi.cid, true);
-    if(kein) toast(`Kein Platz in Reihe ${kein} – FI hinten eingefügt`, 'fehler');
-    else if(mit.length) toast(`FI eingefügt – deckt ${mit.length === 1 ? 'die markierte Leitung' : `die ${mit.length} markierten Leitungen`} ab`);
-    else if(planHinweisErst('fi')) toast('FI eingefügt – am ≡ an seinen Platz ziehen');
-    return;
-  }
+  let kein = null;
+  PROJ.items.push(fi);
   if(mit.length){
-    const ab = cs.indexOf(ziel);
-    const neu = [...cs.slice(0, ab).filter(c => !mit.includes(c)), fi, ...mit, ...cs.slice(ab).filter(c => !mit.includes(c))];
-    PROJ.items.splice(PROJ.items.indexOf(ziel), 0, fi);
-    let k = 0;
-    PROJ.items = PROJ.items.map(it => (it.kind === 'circuit' || it.kind === 'frei') ? neu[k++] : it);
-  } else PROJ.items.splice(ziel ? PROJ.items.indexOf(ziel) : PROJ.items.length, 0, fi);
+    const res = rasterEinsetzen([fi, ...mit], parseInt(ziel.no, 10));
+    if(res.ok) rasterAnwenden(res); else { kein = res.r; rasterHinten([fi]); }
+  } else rasterHinten([fi]);
+  nummernAnwenden();
   ordnenWahl.clear(); saveProj(); renderBoard(); zeileLeuchten(fi.cid, true);
-  toast(mit.length ? `FI eingefügt – deckt ${mit.length === 1 ? 'die markierte Leitung' : `die ${mit.length} markierten Leitungen`} ab`
-    : 'FI eingefügt – am ≡ an seinen Platz ziehen');
+  if(kein) toast(`Kein Platz in Reihe ${kein} – FI hinten eingefügt`, 'fehler');
+  else if(mit.length) toast(`FI eingefügt – deckt ${mit.length === 1 ? 'die markierte Leitung' : `die ${mit.length} markierten Leitungen`} ab`);
+  else if(planHinweisErst('fi')) toast('FI eingefügt – am ≡ an seinen Platz ziehen');
 }
-/* v1.227 (Jean: nach dem Zusammenlegen kommen FIs und andere Geräte dazu):
-   sonstige Geräte aus den Einstellungen mit ihrer Breite oben einsetzen – dort
-   sitzen Hauptschalter und Überspannungsableiter meist; der Rest wird gezogen.
-   v1.228: FI an erster Stelle; mit Markierung kommt das Gerät vor die erste
-   markierte Zeile, der FI holt die markierten Leitungen hinter sich. */
+/* v1.227 (Jean: nach dem Zusammenlegen kommen FIs und andere Geräte dazu): sonstige Geräte aus den
+   Einstellungen mit ihrer Breite. v1.228: FI an erster Stelle. Seit v1.317 ohne Markierung hinter die
+   letzte belegte TE, mit Markierung auf den Platz der ersten markierten (der FI holt die markierten
+   Leitungen hinter sich). */
 $('#btnPlanAufheben').onclick = () => {           // v1.290
   ordnenWahl.clear();
   lageHalten(() => { renderBoard(); planLeisteZeigen(); leistenPlatz(); });
@@ -8936,40 +8096,16 @@ $('#btnPlanGeraet').onclick = () => {
     const g = Object.assign(blankCircuit(), {no:'', special:e.name, device:'other', name:e.name, room:'',
       cable:'', covers:'', te:(e.te && TE_OPTIONS.includes(e.te)) ? e.te : '1', status:'measured', m:{}, extras:[], cid:neueKennung('K')});
     g.breaker = breakerOf(g);
-    const erste = planZeilen().find(c => ordnenWahl.has(c.cid)) || planZeilen()[0];
-    if(planProjekt()){                               // v1.317: an den Platz der ersten markierten, sonst hinten
-      const mk = circuits().find(c => ordnenWahl.has(c.cid));
-      PROJ.items.push(g);
-      const res = mk ? rasterEinsetzen([g], parseInt(mk.no, 10)) : null;
-      if(res && res.ok) rasterAnwenden(res); else rasterHinten([g]);
-      nummernAnwenden();
-      ordnenWahl.clear(); saveProj(); renderBoard(); zeileLeuchten(g.cid, true);
-      if(res && !res.ok) toast(`Kein Platz in Reihe ${res.r} – Gerät hinten eingefügt`, 'fehler');
-      else if(planHinweisErst('geraet')) toast('Am ≡ an seinen Platz ziehen');
-      return;
-    }
-    PROJ.items.splice(erste ? PROJ.items.indexOf(erste) : PROJ.items.length, 0, g);
-    const erst = planHinweisErst('geraet');
+    /* v1.317: an den Platz der ersten markierten, sonst hinten */
+    const mk = circuits().find(c => ordnenWahl.has(c.cid));
+    PROJ.items.push(g);
+    const res = mk ? rasterEinsetzen([g], parseInt(mk.no, 10)) : null;
+    if(res && res.ok) rasterAnwenden(res); else rasterHinten([g]);
+    nummernAnwenden();
     ordnenWahl.clear(); saveProj(); renderBoard(); zeileLeuchten(g.cid, true);
-    if(erst) toast('Am ≡ an seinen Platz ziehen');   // v1.312: kürzer, nur beim ersten Mal je Projekt
+    if(res && !res.ok) toast(`Kein Platz in Reihe ${res.r} – Gerät hinten eingefügt`, 'fehler');
+    else if(planHinweisErst('geraet')) toast('Am ≡ an seinen Platz ziehen');
   }})), {t:'Abbrechen', cls:'abbrechen', fn:null}]);   // v1.290: abgesetzt, nicht wie ein Gerät
-};
-/* v1.218: freie TE vor die erste markierte Zeile, sonst ans Ende – meist bleibt
-   der Rest einer Reihe frei */
-$('#btnPlanFrei').onclick = () => {
-  const f = freiNeu(1);
-  const ziel = planZeilen().find(c => ordnenWahl.has(c.cid));
-  PROJ.items.splice(ziel ? PROJ.items.indexOf(ziel) : PROJ.items.length, 0, f);
-  /* v1.245 (Jean: nach „+ Frei“ sprang die Ansicht nach ganz oben): die neue Zeile
-     steht aufgeklappt (−/+, „bis Reihenende“) in der Mitte des Bildes */
-  freiOffen = f.cid;
-  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  ordnenWahl.clear(); saveProj(); renderBoard();
-  const zeigen = () => { const el = $(`#boardBody [data-ord="${f.cid}"]`);
-    if(el) bildNach(Math.max(0, imBild(el) - (bild().clientHeight - el.offsetHeight) / 2)); };
-  zeigen(); requestAnimationFrame(zeigen); setTimeout(zeigen, 80);
-  zeileLeuchten(f.cid);
-  if(planHinweisErst('frei')) toast('Breite einstellen, am ≡ an den Platz ziehen');   // v1.312: kürzer, nur beim ersten Mal je Projekt
 };
 /* Bezeichnungen und Orte zusammenführen, Doppeltes nur einmal. "Steckdose"
    neben "Steckdosen" fällt weg. */
@@ -9114,80 +8250,18 @@ function planEndeNr(zeilen){
   const plan = nummernPlan(zeilen);
   return plan.length ? plan[plan.length - 1].no + plan[plan.length - 1].te : 1;
 }
-/* v1.233 (Jean: Nummer eintippen soll den Kreis versetzen): der Kreis verlässt
-   seinen Platz, die Folgenden rücken auf (Frage 1 b). Auf belegter Nummer wird er
-   davor eingefügt, die anderen rücken nach hinten (Frage 2 a). Liegt die Nummer in
-   einer Lücke oder hinter allem, füllen freie TE den Raum davor; reicht er bis ans
-   Reihenende, steht er dort fest hinter „bis Reihenende“ (Frage 3, wie v1.232). */
+/* v1.233 (Jean: Nummer eintippen soll den Kreis versetzen); seit v1.317 nach den Regeln des Rasters */
 /* v1.284: „Kein Platz“ soll stehen bleiben – sonst überdeckte es das „Gespeichert“ danach sofort */
 var planKeinPlatz = false;
 function planVersetzen(c, N, bisher){
   /* v1.317 (Jean 5): auf freie TE gesetzt, sonst eingefügt (Folgende derselben Reihe rücken,
      soweit dort frei ist), sonst Hinweis – die Nummer bleibt */
-  if(planProjekt()){
-    const res = rasterEinsetzen([c], N);
-    if(res.ok) rasterAnwenden(res);
-    else {
-      c.no = isFinite(bisher) && circuits().includes(c) && bisher > 0 ? String(bisher) : '';
-      toast(`Kein Platz in Reihe ${res.r} – Nummer bleibt`, 'fehler'); planKeinPlatz = true;
-    }
-    nummernAnwenden();
-    return;
+  const res = rasterEinsetzen([c], N);
+  if(res.ok) rasterAnwenden(res);
+  else {
+    c.no = isFinite(bisher) && circuits().includes(c) && bisher > 0 ? String(bisher) : '';
+    toast(`Kein Platz in Reihe ${res.r} – Nummer bleibt`, 'fehler'); planKeinPlatz = true;
   }
-  /* v1.234 (Jean: FI 13–16 auf 14): innerhalb der eigenen Breite rückt der Kreis
-     mit allen Folgenden nach hinten, davor wird frei – bezahlt vom freien Platz
-     hinten in derselben Reihe. Reicht der nicht, bleibt alles, wie es war. */
-  const teC = Math.max(1, parseInt(c.te, 10) || 1);
-  if(isFinite(bisher) && N > bisher && N <= bisher + teC - 1){
-    const k = N - bisher, plan = nummernPlan(), r = Math.ceil(bisher / ROW_SIZE);
-    const i = plan.findIndex(p => p.c === c);
-    const danach = plan.slice(i + 1).filter(p => istFrei(p.c) && p.no <= r * ROW_SIZE);
-    /* v1.284 (Jean: FI 13–16 auf 14 ging nicht, solange der letzte Kreis auf 23 stand): ist es die
-       letzte belegte Reihe, zählen auch die offenen TE hinter dem letzten Eintrag – dort steht
-       keine freie Zeile, die sie ausweist. */
-    const hinten = plan.some(p => p.te > 0 && p.no > r * ROW_SIZE);
-    const letzte = plan.filter(p => p.te > 0 && p.no <= r * ROW_SIZE).reduce((m, p) => Math.max(m, p.bis), 0);
-    const offen = hinten ? 0 : Math.max(0, r * ROW_SIZE - letzte);
-    const platz = offen + danach.reduce((s, p) => s + Math.max(0, Math.min(p.bis, r * ROW_SIZE) - p.no + 1), 0);
-    if(k > platz){ toast(`Kein Platz in Reihe ${r} – Nummer bleibt`, 'fehler'); planKeinPlatz = true; nummernAnwenden(); return; }
-    let noch = k - offen - danach.filter(p => p.c.rest).reduce((s, p) => s + p.te, 0);
-    danach.filter(p => !p.c.rest).forEach(p => {     // feste freie TE abgeben, wenn der Rest nicht reicht
-      if(noch <= 0) return;
-      const ab = Math.min(noch, p.te); p.c.te = String(p.te - ab); noch -= ab;
-    });
-    PROJ.items = PROJ.items.filter(it => !(istFrei(it) && !it.rest && !(parseInt(it.te, 10) > 0)));
-    PROJ.items.splice(PROJ.items.indexOf(c), 0, freiNeu(k));
-    nummernAnwenden();
-    return;
-  }
-  delete c.amEnde;
-  const rest = planZeilen().filter(z => z !== c);
-  const plan = nummernPlan(rest);
-  const te = Math.max(1, parseInt(c.te, 10) || 1), ende = N + te - 1;
-  const reiheEnde = Math.ceil(N / ROW_SIZE) * ROW_SIZE;
-  const p = plan.find(q => q.te > 0 && N >= q.no && N <= q.bis);
-  let neu;
-  if(!p){                                            // hinter allem
-    const naechste = planEndeNr(rest);
-    if(N <= naechste) neu = [...rest, c];
-    else if(ende === reiheEnde && Math.ceil(naechste / ROW_SIZE) === Math.ceil(N / ROW_SIZE)){ c.amEnde = true; neu = [...rest, freiNeu(1, true), c]; }
-    else neu = [...rest, freiNeu(N - naechste), c];
-  } else if(!istFrei(p.c)){                          // belegt: davor einfügen
-    const i = rest.indexOf(p.c);
-    neu = [...rest.slice(0, i), c, ...rest.slice(i)];
-  } else {
-    const i = rest.indexOf(p.c), vor = N - p.no;
-    if(p.c.rest && ende >= p.bis){                   // bis ans Reihenende: hinter den Rest
-      c.amEnde = true;
-      neu = [...rest.slice(0, i + 1), c, ...rest.slice(i + 1)];
-    } else if(p.c.rest){                             // mitten im Rest: fester Freiraum davor
-      neu = [...rest.slice(0, i), ...(vor > 0 ? [freiNeu(vor)] : []), c, ...rest.slice(i)];
-    } else {                                         // feste freie TE teilen
-      const nach = p.bis - ende;
-      neu = [...rest.slice(0, i), ...(vor > 0 ? [freiNeu(vor)] : []), c, ...(nach > 0 ? [freiNeu(nach)] : []), ...rest.slice(i + 1)];
-    }
-  }
-  PROJ.items = [...neu, ...PROJ.items.filter(it => it.kind !== 'circuit' && it.kind !== 'frei')];
   nummernAnwenden();
 }
 /* ============================================================
@@ -9287,8 +8361,8 @@ function nummernAnwenden(){
   let geaendert = false;
   /* v1.317 (Jean: festes Raster) – die Nummern der Kreise sind die Wahrheit, freie TE folgen
      daraus, einzeln je TE. Die alten Regeln (Zusammenfassen, „bis Reihenende“, amEnde) entfallen. */
-  if(planProjekt()) geaendert = rasterBauen();
-  else geaendert = altFreiOrdnen();
+  if(!planProjekt()) return false;                  // v1.318: nur noch im Raster (Neuinstallation)
+  geaendert = rasterBauen();
   nummernPlan().forEach(p => {
     const vorher = [p.c.no, p.c.te, p.c.covers].join('|');
     /* v1.218; v1.232: auch ohne Breite mit Nummer – sonst sortierte sie sortCircuits ans Ende */
@@ -9298,52 +8372,6 @@ function nummernAnwenden(){
   });
   return geaendert;
 }
-/* bis v1.316: freie Blöcke mit Breite und „bis Reihenende“ (gilt nur noch ohne Raster) */
-function altFreiOrdnen(){
-  let geaendert = false;
-  /* v1.243 (Jean): freie Blöcke direkt hintereinander in derselben Reihe sind einer –
-     fest + fest addiert, fest + „bis Reihenende“ wird „bis Reihenende“. Ein Reihenrest
-     (füllt bis zum Ende, oder ohne Breite als Reihenwechsel) bleibt, wie er ist. */
-  for(let weiter = true; weiter; ){
-    weiter = false;
-    const plan = nummernPlan();
-    for(let i = 0; i + 1 < plan.length; i++){
-      const a = plan[i], b = plan[i + 1];
-      if(!istFrei(a.c) || !istFrei(b.c) || a.c.rest) continue;
-      const ende = Math.ceil(a.no / ROW_SIZE) * ROW_SIZE;
-      if(b.no > ende + (b.c.rest && b.te === 0 ? 1 : 0)) continue;   // b liegt schon in der nächsten Reihe
-      /* v1.298 (Jean: ganze Reihe in eine neue gezogen – ging nur, wenn etwas zurückblieb): reicht a
-         genau bis ans Reihenende, ist ein Reihenwechsel ohne Breite dahinter überflüssig. a bleibt,
-         wie es ist – eine ganz freie Reihe als Rest hätte keine Breite, alles rückte zurück. */
-      if(b.c.rest && b.te === 0 && a.no + a.te - 1 === ende){ /* nur b weg */ }
-      else if(b.c.rest) a.c.rest = true; else a.c.te = String(a.te + b.te);
-      if(freiOffen === b.c.cid) freiOffen = a.c.cid;
-      PROJ.items.splice(PROJ.items.indexOf(b.c), 1);
-      weiter = geaendert = true;
-      break;
-    }
-  }
-  /* v1.250 (Jean: die ersten Kreise einer Reihe blieben in der Reihe davor hängen, wenn an
-     deren Ende TE frei waren): feste freie TE, die genau bis ans Reihenende reichen, werden
-     „bis Reihenende“ – sonst rückte die nächste Reihe nach, sobald vorn etwas wegkam. Eine
-     ganz freie Reihe (beginnt am Reihenanfang) bleibt fest, ein Rest dort hätte keine Breite. */
-  nummernPlan().forEach(p => {
-    if(!istFrei(p.c) || p.c.rest || p.te < 1) return;
-    if(p.bis % ROW_SIZE === 0 && (p.no - 1) % ROW_SIZE !== 0){ p.c.rest = true; geaendert = true; }
-  });
-  let davor = null;                                  // v1.232: amEnde gilt nur in der Kette hinter „bis Reihenende“
-  planZeilen().forEach(c => {
-    const gilt = !!davor && ((istFrei(davor) && davor.rest) || (!istFrei(davor) && davor.amEnde));
-    if(c.amEnde && (!gilt || istFrei(c))){ delete c.amEnde; geaendert = true; }
-    davor = c;
-  });
-  return geaendert;
-}
-$('#btnPlanFertig').onclick = () => {
-  nummernAnwenden();
-  ordnen = false; ordnenWahl.clear();
-  sortCircuits(); saveProj(); renderBoard();
-};
 
 /* ============================================================
    K-NUMMERN DER STROMSTOSSSCHALTER (v1.193)

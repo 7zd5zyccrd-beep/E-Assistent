@@ -747,11 +747,16 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   „n Kreise“, die übrigen fliegen hinein und bleiben unsichtbar an ihrem Platz (Rand unten ausgeglichen). Rückmeldung:
   `.frei-te.an`, mitlaufende Nummern (`nr-neu`), `.zieh-text` bzw. „Kein Platz in Reihe n“ (`.kein-platz`), Lineal in der
   Bereichsleiste. Loslassen: `lageHalten` mit FLIP; ohne Platz gleitet die Zeile zurück, Hinweis.
-- Noch da, aber im Raster tot (Aufräumen in v1.318): `ordnenZiehen`, `bundZiehen`, `freiEinsetzenListe`,
-  `leereReihenHalten`, `freiOffen`/−/+, alte Teile von `planVersetzen` und `btnPlanReihe`. Tests `z305`/`t310`/`t298`
-  prüfen das alte Modell. Neue Prüfung: `r317*.mjs` im Scratchpad.
+- **v1.319 aufgeräumt:** `ordnenZiehen`, `bundZiehen`/`bundAufloesen`/`BUND`, `leereReihen*`, `freiLage`,
+  `freiEinsetzenListe`, `ordnenUebernehmen` u. a., `lueckenAlsFrei`, `altFreiOrdnen`, `freiOffen` und −/+,
+  `#btnPlanFrei`, `#btnPlanFertig` sind entfernt; `nummernAnwenden` tut nur noch im Raster etwas. Geblieben für alte,
+  noch nicht geöffnete Stände: `freiBreite`/Rest in `nummernPlan`, `freiAnpassen` (nur ohne Raster). Die Abschnitte
+  v1.218–v1.316 oben beschreiben das alte Modell (Geschichte). „frei“ steht nicht mehr im Block (Jean).
+  Messung (CPU ÷ 4, 44 Kreise): Ziehen ohne Bild über 34 ms; Anheben/Ablegen je ein langes Bild (≈ 80–100 ms
+  gedrosselt, Layout der ganzen Liste) – die Bewegung startet danach auf der Grafik. Prüfungen `r317*.mjs`,
+  `r318.mjs`, `r319.mjs`, `perf.mjs` im Scratchpad; `z305`/`t310`/`t298` sind überholt.
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.316, 04.12.2026)
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.319, 04.12.2026)
 
 - **v1.317/v1.318 Raster:** Ziehen über freie TE, Einfügen mit Nachrücken, „Kein Platz“, Gruppe, neue Reihe am iPhone.
 
