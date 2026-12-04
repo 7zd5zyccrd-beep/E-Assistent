@@ -689,12 +689,21 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   schrumpfen. G13: `leitungNeu` (Kennungen aus dem Blatt) → `leitungenLanden` nach „Fertig“. G14: `homeAuftakt`
   einmal beim Start (nach `startBildWeg`, nicht hinter der Sperre). Prüfung `t311.mjs`.
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.311, 04.12.2026)
+- **v1.312 Hinweise neben Bewegungen (Jean: „Unterschrift übernommen“ deckte die einschrumpfende Unterschrift zu;
+  alles wie empfohlen):** kein Hinweis, wo die Bewegung dasselbe zeigt – Unterschrift (`sigLanden` liefert true,
+  sonst Hinweis), Leitung nach „Fertig“, Zusammenlegen/Trennen, „Nächste Reihe“ (nur bei reduzierter Bewegung),
+  „Gespeichert“ bei `saveCircuitThen(backToBoard)`, „Ausgegeben“ wenn `.projekt-geist` gleitet („Wird vorbereitet“
+  wird dann nur weggenommen). „Gerät/Freie TE eingefügt“ kurz und nur beim ersten Mal je Projekt
+  (`planHinweisErst(k)`, `PROJ.hinweise`). Geblieben: Hinweise mit Knopf, FI-Abdeckung, „FI-Typ … übernommen“,
+  Fehler, Foto, Lager, Einstellungen. Neue Bewegungen: keinen Hinweis dazu, der dasselbe sagt. Prüfung `t312.mjs`.
+
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.312, 04.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
   E5 umgesetzt (v1.309, am Gerät ansehen); v1.310 Ziehen in freie TE/leere Reihen am Gerät ausprobieren.
   v1.311: Kachel-Füllen, Messwert-Haken/Wackeln, Ausgeben, Foto/Unterschrift, neue Leitungen, Startseite ansehen.
+  v1.312: weniger Hinweise – fehlt irgendwo eine Rückmeldung?
   Damit ist das Bewegungskonzept (E1–E6, G1–G14) umgesetzt.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.

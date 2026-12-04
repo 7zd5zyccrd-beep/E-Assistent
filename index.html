@@ -10,6 +10,12 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.312 04.12.2026 Hinweise neben Bewegungen (Jean: "Unterschrift uebernommen" deckte die Unterschrift zu,
+                    die gerade ins Feld schrumpfte; alles wie empfohlen): Hinweise entfallen, wo die
+                    Bewegung dasselbe zeigt – Unterschrift, Leitung nach "Fertig", Zusammenlegen/Trennen,
+                    "Naechste Reihe", "Gespeichert" beim Zurueck in die Liste, "Ausgegeben" (die Karte
+                    gleitet in die Ablage). "Geraet/Freie TE eingefuegt" kuerzer und nur beim ersten Mal je
+                    Projekt. Ohne Bewegung (im iPhone reduziert) bleiben die Hinweise.
   v1.311 04.12.2026 Bewegungspaket 2 (Bewegungskonzept G4, G5, G11-G14, Jean: ja): gewaehlte Kachel
                     (Absicherung, Pole, Kabel, Grund) fuellt sich von der Tippstelle aus; ein Messwert
                     quittiert sich beim Verlassen des Feldes mit einem kurzen Haken, ueber dem Grenzwert
@@ -4967,7 +4973,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.311';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.312';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 04.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -7296,6 +7302,15 @@ function leitungBauen(z, name, raeume, kabel){
   c.breaker = breakerOf(c);
   return c;
 }
+/* v1.312 (Jean): Bedienhinweise der Planliste nur beim ersten Mal je Projekt; danach
+   zeigt die leuchtende Zeile genug. Gemerkt am Projekt, gilt also auch für Kollegen. */
+function planHinweisErst(k){
+  if(!PROJ) return false;
+  PROJ.hinweise = PROJ.hinweise || {};
+  if(PROJ.hinweise[k]) return false;
+  PROJ.hinweise[k] = 1; saveProj();
+  return true;
+}
 let leitungZurueckOrig = null;                 // v1.221: fester Zurück-Handler, solange das Blatt offen ist
 /* v1.311 (Bewegungskonzept G13): was im Blatt hinzukam, erscheint nach „Fertig“ nacheinander
    in der Liste und leuchtet – die Liste rollt zur letzten neuen Leitung */
@@ -7406,8 +7421,7 @@ function leitungBlatt(zuletzt, vorher){
       const q = quelle(), liste = raumListe();
       const c = leitungBauen(q && q.label === name ? q : null, name, liste.length ? ROOMS_BALKON.filter(o => raeume.has(o)) : [...raeume], kabel);
       PROJ.items.push(c); saveProj(); renderBoard();
-      leitungNeu.push(c.cid);
-      toast(name + (c.room ? ' · ' + c.room : '') + ' hinzugefügt');
+      leitungNeu.push(c.cid);                      // v1.312: kein Hinweis – die Zeile gleitet sichtbar ein
     }
     zurueckOrig();
     setTimeout(leitungenLanden, 60);               // v1.311 (G13): nach dem Schließen des Blatts
@@ -7518,7 +7532,7 @@ $('#btnPlanReihe').onclick = () => {
   let k = 0;
   PROJ.items = PROJ.items.map(it => (it.kind === 'circuit' || it.kind === 'frei') ? neu[k++] : it).filter(Boolean);   // v1.244: ohne den entfallenen Rest
   ordnenWahl.clear(); saveProj(); renderBoard();
-  toast(`${mit.length === 1 ? 'Zeile' : mit.length + ' Zeilen'} als neue Reihe ${r + 1}`);
+  if(BEWEGUNG_AUS()) toast(`${mit.length === 1 ? 'Zeile' : mit.length + ' Zeilen'} als neue Reihe ${r + 1}`);   // v1.312: sonst gleiten sie sichtbar
 };
 
 /* --- Kopf über der Liste und Fußleiste --- */
@@ -8484,8 +8498,9 @@ $('#btnPlanGeraet').onclick = () => {
     g.breaker = breakerOf(g);
     const erste = planZeilen().find(c => ordnenWahl.has(c.cid)) || planZeilen()[0];
     PROJ.items.splice(erste ? PROJ.items.indexOf(erste) : PROJ.items.length, 0, g);
+    const erst = planHinweisErst('geraet');
     ordnenWahl.clear(); saveProj(); renderBoard(); zeileLeuchten(g.cid, true);
-    toast(`${e.name} eingefügt – am ≡ an seinen Platz ziehen`);
+    if(erst) toast('Am ≡ an seinen Platz ziehen');   // v1.312: kürzer, nur beim ersten Mal je Projekt
   }})), {t:'Abbrechen', cls:'abbrechen', fn:null}]);   // v1.290: abgesetzt, nicht wie ein Gerät
 };
 /* v1.218: freie TE vor die erste markierte Zeile, sonst ans Ende – meist bleibt
@@ -8503,7 +8518,7 @@ $('#btnPlanFrei').onclick = () => {
     if(el) bildNach(Math.max(0, imBild(el) - (bild().clientHeight - el.offsetHeight) / 2)); };
   zeigen(); requestAnimationFrame(zeigen); setTimeout(zeigen, 80);
   zeileLeuchten(f.cid);
-  toast('Freie TE eingefügt – Breite einstellen, am ≡ an ihren Platz ziehen');
+  if(planHinweisErst('frei')) toast('Breite einstellen, am ≡ an den Platz ziehen');   // v1.312: kürzer, nur beim ersten Mal je Projekt
 };
 /* Bezeichnungen und Orte zusammenführen, Doppeltes nur einmal. "Steckdose"
    neben "Steckdosen" fällt weg. */
@@ -8546,7 +8561,7 @@ $('#btnPlanZus').onclick = () => {
   if(sel.length === 1 && Array.isArray(sel[0].teile) && sel[0].teile.length > 1){        // Trennen
     const c = sel[0], teile = c.teile.map(t => Object.assign({}, t, {cid:t.cid || neueKennung('K'), no:''}));
     PROJ.items.splice(PROJ.items.indexOf(c), 1, ...teile);
-    ordnenWahl.clear(); saveProj(); renderBoard(); toast(`In ${teile.length} Leitungen getrennt`);
+    ordnenWahl.clear(); saveProj(); renderBoard();   // v1.312: ohne Hinweis, die Zeilen rücken sichtbar
     setTimeout(() => teile.forEach(t => zeileLeuchten(t.cid)), 100);   // v1.257: nach lageHalten
     return;
   }
@@ -8574,7 +8589,7 @@ $('#btnPlanZus').onclick = () => {
   PROJ.items.splice(PROJ.items.indexOf(sel[0]), 1, neu);
   sel.slice(1).forEach(c => PROJ.items.splice(PROJ.items.indexOf(c), 1));
   ordnenWahl.clear();                              // v1.194 (Jean): danach nichts mehr markiert
-  saveProj(); renderBoard(); toast(`${sel.length} Leitungen zusammengelegt`);
+  saveProj(); renderBoard();                       // v1.312: ohne Hinweis, die Zeilen rücken sichtbar
   setTimeout(() => zeileLeuchten(neu.cid), 100);   // v1.257: nach lageHalten
 };
 $('#btnPlanWeg').onclick = () => {
@@ -10767,7 +10782,7 @@ function saveCircuitThen(next, still){
      diesem Kreis, und der Weiterlauf wartet auf die Antwort. */
   const done = () => {
     planKeinPlatz = false;
-    const gesp = persistCircuit(); if(!still && !planKeinPlatz) toast('Gespeichert');   // v1.177: nach "Nächster Kreis" kein Hinweis über den Kacheln
+    const gesp = persistCircuit(); if(!still && !planKeinPlatz && next !== backToBoard) toast('Gespeichert');   // v1.177: nach "Nächster Kreis" kein Hinweis über den Kacheln; v1.312: zurück in der Liste leuchtet der Kreis
     /* v1.163: die Übersicherung unterbricht den Messweg nicht mehr – sie steht
        als Hinweis am FI und im Abschluss (Bedienkonzept B15).
        v1.221 (Prüfung Erfassen): auch ein neuer Kreis auf belegter Nummer fragt
@@ -11684,21 +11699,23 @@ $('#btnSigSave').onclick = () => {
   let flug = null;
   if(sigGezeichnet){
     PROJ.signature = {mode:'now', at: Date.now(), data: $('#sigpad').toDataURL('image/png')};
-    saveProj(); toast('Unterschrift übernommen');
+    saveProj();
     flug = {r: $('#sigpad').getBoundingClientRect(), data: PROJ.signature.data};
   } else if(sigGeleert && PROJ.signature){
     PROJ.signature = null; saveProj(); toast('Unterschrift entfernt');
   }
   sigSchliessen();
-  if(flug) sigLanden(flug.r, flug.data);
+  /* v1.312 (Jean): der Hinweis deckte die Unterschrift zu, die gerade ins Feld schrumpfte –
+     nur noch, wenn sie nicht sichtbar landet */
+  if(flug && !sigLanden(flug.r, flug.data)) toast('Unterschrift übernommen');
 };
 /* v1.311 (Bewegungskonzept G12): nach „Fertig“ schrumpft die Unterschrift aus dem Vollbild
    in ihre Vorschau im Abschluss – man sieht, wo sie geblieben ist */
 function sigLanden(r, data){
   const ziel = $('#sigVorschau img');
-  if(BEWEGUNG_AUS() || !ziel || !r.width) return;
+  if(BEWEGUNG_AUS() || !ziel || !r.width) return false;
   const q = ziel.getBoundingClientRect();
-  if(!q.width || q.bottom < 0 || q.top > innerHeight) return;
+  if(!q.width || q.bottom < 0 || q.top > innerHeight) return false;
   const g = document.createElement('img');
   g.src = data; g.alt = ''; g.setAttribute('aria-hidden', 'true');
   Object.assign(g.style, {position:'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
@@ -11709,6 +11726,7 @@ function sigLanden(r, data){
     {duration:340, easing:'cubic-bezier(.2,0,0,1)', fill:'forwards'});
   const ende = () => { ziel.style.opacity = ''; g.remove(); };
   a.onfinish = ende; setTimeout(ende, 800);
+  return true;
 }
 
 /* --- Export --- */
@@ -15662,7 +15680,9 @@ async function ablegenKern(wahl, nochmal, zwischen){
     archVorher = null; delete PROJ.nachOffen;
     const l = archLesen; archLesen = false; saveProj(); archLesen = l;
   }
-  toast(zwischen ? 'Vorab ausgegeben' : (nochmal ? 'Erneut ausgegeben' : 'Ausgegeben – liegt in der Ablage'), 'fertig');   // v1.166, v1.311 mit Haken
+  /* v1.312: im Normalfall gleitet die Karte sichtbar in die Ablage (G11) – dann nur „Wird vorbereitet …“ weg */
+  if(!zwischen && !nochmal && $('.projekt-geist')){ const t = $('#toast'); clearTimeout(t._h); t.classList.remove('show', 'aktiv'); }
+  else toast(zwischen ? 'Vorab ausgegeben' : (nochmal ? 'Erneut ausgegeben' : 'Ausgegeben – liegt in der Ablage'), 'fertig');   // v1.166, v1.311 mit Haken
 }
 /* Im Abschluss ist die Auswahl schon in der Ansicht getroffen – der Export
    nimmt sie unverändert und legt die Projektdaten immer mit dazu. */
