@@ -10,6 +10,15 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.311 04.12.2026 Bewegungspaket 2 (Bewegungskonzept G4, G5, G11-G14, Jean: ja): gewaehlte Kachel
+                    (Absicherung, Pole, Kabel, Grund) fuellt sich von der Tippstelle aus; ein Messwert
+                    quittiert sich beim Verlassen des Feldes mit einem kurzen Haken, ueber dem Grenzwert
+                    wackelt das Feld einmal; "Ausgeben" zeigt, dass es arbeitet, danach ein Haken, und die
+                    Projektkarte gleitet auf der Startseite aus "Offen" hinaus, die Ablage leuchtet; Foto
+                    waechst aus der Vorschau und kehrt dorthin zurueck, die Unterschrift schrumpft nach
+                    "Fertig" in ihr Feld; nach "Fertig" in "Leitung hinzufuegen" erscheinen die neuen
+                    Leitungen nacheinander in der Liste; beim Oeffnen der App bauen sich die Projektkarten
+                    gestaffelt auf und die Fortschrittsbalken laufen voll.
   v1.310 04.12.2026 Ziehen in freie TE (Jean: in einer leeren Reihe liess sich ein Kreis nicht positionieren,
                     er blieb am Anfang): jede TE eines freien Bereichs ist eine Stufe, auch die letzte, und
                     beim Ablegen bleiben alle Nummern fest – die Reihen dahinter verrutschen nicht mehr, die
@@ -3592,6 +3601,30 @@ body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
 #boardBody .ord-zeile.ord-tmp .ord-wahl,#boardBody .ord-zeile.ord-tmp .ord-griff{visibility:hidden}
 #boardBody .ord-zeile.ord-tmp{animation:tmpEin 200ms var(--k-std)}
 @keyframes tmpEin{from{opacity:0}}
+/* v1.311 (Bewegungskonzept G4): die gewählte Kachel füllt sich von der Tippstelle aus */
+@property --welle{syntax:'<length>';inherits:false;initial-value:600px}
+.kacheln .sug.gewaehlt.fuellt{
+  background:radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), var(--sel, var(--strong)) var(--welle), var(--surface) var(--welle));
+  animation:kachelWelle 300ms cubic-bezier(.4,0,.2,1);
+}
+@keyframes kachelWelle{from{--welle:0px;color:var(--ink)}95%{--welle:var(--we, 160px)}}
+/* v1.311 (G5): Messwert quittiert – Haken im Feld, über dem Grenzwert wackelt es einmal */
+.unit .wert-ok{position:absolute;right:38px;top:50%;width:16px;height:16px;margin-top:-8px;pointer-events:none;
+  color:var(--pe);animation:wertOkWeg 1400ms var(--k-std) forwards}
+.unit .wert-ok path{stroke-dasharray:20;stroke-dashoffset:20;animation:hakenZiehen 260ms var(--k-an) forwards}
+@keyframes hakenZiehen{to{stroke-dashoffset:0}}
+@keyframes wertOkWeg{0%,70%{opacity:1}100%{opacity:0}}
+input.wackelt{animation:wackeln 320ms var(--k-std)}
+@keyframes wackeln{20%{transform:translateX(-5px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+/* v1.311 (G11): Ausgeben arbeitet – ein Streifen läuft am unteren Rand des Knopfs */
+.btn.laeuft{position:relative;overflow:hidden}
+.btn.laeuft::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:35%;background:currentColor;opacity:.55;
+  animation:knopfLaeuft 1.1s linear infinite}
+@keyframes knopfLaeuft{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+#toast .toast-haken{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+#toast .toast-haken path{stroke-dasharray:20;stroke-dashoffset:20;animation:hakenZiehen 320ms 120ms var(--k-an) forwards}
+.projekt-geist{pointer-events:none;overflow:hidden}
+.projekt-geist > .list-item{margin-bottom:0}
 
 @media (prefers-color-scheme:dark){
   /* v1.285 (Designteam Dunkelmodus, Jean: „das Grün ist zu stechend, andere Dinge treten
@@ -4934,7 +4967,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.310';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.311';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 04.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -5433,6 +5466,8 @@ $('#toast').addEventListener('click', e => {
 });
 function toast(msg, art){
   const t = $('#toast'); t.textContent = msg; t.classList.remove('aktiv');
+  if(art === 'fertig' && !BEWEGUNG_AUS()) t.insertAdjacentHTML('afterbegin', '<svg class="toast-haken" viewBox="0 0 16 16" fill="none" '
+    + 'stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>');   // v1.311 (G11)
   t.classList.toggle('fehler', art === 'fehler');      // v1.258: rot, steht länger
   toastSetzen();
   t.classList.add('show');
@@ -6274,6 +6309,42 @@ function projektKarte(p){
       ${f ? `<span class="s kollege">${esc(nameGross(f.name) || 'Ein Kollege')} sitzt gerade daran</span>` : ''}
     </span></button>`;
 }
+/* v1.311 (Bewegungskonzept G11): nach dem Ablegen gleitet die Karte des Projekts auf der
+   Startseite aus „Offen“ hinaus, die Lücke schließt sich, dann leuchtet „Ablage“. Gezeigt
+   wird ein Abbild – das Projekt ist schon weg. Erst nach dem Seitenwechsel (G1). */
+let ablageGeist = null;
+function ablageGeistZeigen(){
+  const g = ablageGeist; ablageGeist = null;
+  if(!g || Date.now() - g.t > 3000 || BEWEGUNG_AUS() || current !== 'home') return;
+  const d = document.createElement('div'); d.className = 'projekt-geist'; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = g.html;
+  const eb = [...$$('#homeMain > .eyebrow')].find(e => e.textContent === 'Offen');
+  if(eb) eb.after(d); else $('#homeMain').prepend(d);
+  const h = d.offsetHeight, karte = d.firstElementChild;
+  const ab = $('#view-home [data-go="archive"]');
+  karte.animate([{transform:'none', opacity:1}, {transform:'translateX(45%)', opacity:0}],
+    {duration:280, delay:380, easing:'cubic-bezier(.4,0,1,1)', fill:'both'});
+  const zu = d.animate([{height:h + 'px'}, {height:'0px', marginBottom:'-10px'}],
+    {duration:220, delay:640, easing:'cubic-bezier(.2,0,0,1)', fill:'forwards'});
+  zu.onfinish = () => { d.remove(); if(ab) aufleuchten(ab); };
+  setTimeout(() => d.isConnected && d.remove(), 1500);
+}
+/* v1.311 (Bewegungskonzept G14): beim Öffnen der App bauen sich die Projektkarten gestaffelt
+   auf (40 ms je Karte), die Fortschrittsbalken laufen voll. Nur einmal, nicht bei jedem
+   Neuaufbau der Startseite. */
+let homeAuftaktGetan = false;
+function homeAuftakt(){
+  if(homeAuftaktGetan) return; homeAuftaktGetan = true;
+  if(BEWEGUNG_AUS() || current !== 'home') return;
+  const sperre = $('#lockScreen'); if(sperre && sperre.getClientRects().length && getComputedStyle(sperre).display !== 'none') return;
+  $$('#homeMain .projekt-karte').slice(0, 10).forEach((k, i) => {
+    k.animate([{opacity:0, transform:'translateY(10px)'}, {opacity:1, transform:'none'}],
+      {duration:260, delay:120 + i * 40, easing:'cubic-bezier(.2,0,0,1)', fill:'backwards'});
+    const b = k.querySelector('.fortschritt i');
+    if(b && b.style.width && b.style.width !== '0%') b.animate([{width:'0%'}, {width:b.style.width}],
+      {duration:520, delay:240 + i * 40, easing:'cubic-bezier(.2,0,0,1)', fill:'backwards'});
+  });
+}
 function renderHome(){
   const alle = PROJECTS.slice().sort((a, b) => (b.updatedAt || b.startedAt) - (a.updatedAt || a.startedAt));
   const meine = alle.filter(eigenes), andere = alle.filter(p => !eigenes(p));
@@ -6304,6 +6375,7 @@ function renderHome(){
   const kk = $('#homeKollegenKnopf'); if(kk) kk.onclick = () => { homeKollegen = !homeKollegen; renderHome(); };
   $$('#view-home [data-neu]').forEach(b => b.onclick = () => startProject(b.dataset.neu));
   $('#view-home').classList.toggle('leiser', alle.length > 0);   // v1.178: Offenes geht vor
+  if(ablageGeist) ablageGeistZeigen();           // v1.311 (G11)
 
   $('#buildTag').textContent = BUILD;
   lagerKnopf();                                  // Warnring am Lager
@@ -7225,6 +7297,22 @@ function leitungBauen(z, name, raeume, kabel){
   return c;
 }
 let leitungZurueckOrig = null;                 // v1.221: fester Zurück-Handler, solange das Blatt offen ist
+/* v1.311 (Bewegungskonzept G13): was im Blatt hinzukam, erscheint nach „Fertig“ nacheinander
+   in der Liste und leuchtet – die Liste rollt zur letzten neuen Leitung */
+let leitungNeu = [];
+function leitungenLanden(){
+  const ids = leitungNeu; leitungNeu = [];
+  if(!ids.length || current !== 'board') return;
+  const els = ids.map(id => $(`#boardBody [data-ord="${id}"]`)).filter(Boolean);
+  if(!els.length) return;
+  zeileLeuchten(ids[ids.length - 1], true);
+  if(BEWEGUNG_AUS()){ els.forEach(aufleuchten); return; }
+  els.slice(-8).forEach((el, i) => {
+    el.animate([{opacity:0, transform:'translateY(14px)'}, {opacity:1, transform:'none'}],
+      {duration:260, delay:i * 70, easing:'cubic-bezier(.2,0,0,1)', fill:'backwards'});
+    if(el !== els[els.length - 1]) setTimeout(() => aufleuchten(el), i * 70 + 200);
+  });
+}
 function leitungBlatt(zuletzt, vorher){
   const kabelAlle = CFG.cables.filter(k => !/\(Alu\)/.test(k) && (cableSection(k) == null || cableSection(k) <= KREIS_MAX_QS));
   let pfad = [], kabel = null, kabelHandGewaehlt = false;
@@ -7318,9 +7406,11 @@ function leitungBlatt(zuletzt, vorher){
       const q = quelle(), liste = raumListe();
       const c = leitungBauen(q && q.label === name ? q : null, name, liste.length ? ROOMS_BALKON.filter(o => raeume.has(o)) : [...raeume], kabel);
       PROJ.items.push(c); saveProj(); renderBoard();
+      leitungNeu.push(c.cid);
       toast(name + (c.room ? ' · ' + c.room : '') + ' hinzugefügt');
     }
     zurueckOrig();
+    setTimeout(leitungenLanden, 60);               // v1.311 (G13): nach dem Schließen des Blatts
   };
   pendingAck = () => {
     $('#modalBack').onclick = zurueckOrig; leitungZurueckOrig = null;
@@ -7331,12 +7421,13 @@ function leitungBlatt(zuletzt, vorher){
     const c = leitungBauen(q && q.label === name ? q : null, name, orte, kabel);
     PROJ.items.push(c);
     saveProj(); renderBoard();
+    leitungNeu.push(c.cid);                        // v1.311 (G13)
     /* v1.217 (Jean): die nächste Leitung beginnt ohne Räume – vorher blieben sie stehen */
     leitungBlatt(name + (c.room ? ' · ' + c.room : '') + ' hinzugefügt');
   };
   $('#modal').hidden = false;
 }
-$('#btnLeitung').onclick = () => vorVerlassen(() => { if(current !== 'board') backToBoard(); leitungBlatt(); });
+$('#btnLeitung').onclick = () => vorVerlassen(() => { if(current !== 'board') backToBoard(); leitungNeu = []; leitungBlatt(); });
 $('#btnPlanLeitung').onclick = () => $('#btnLeitung').click();      // v1.229
 /* v1.236 (Jean: nach Zusammenlegen/Trennen sprang die Liste nach oben – auf dem
    iPhone, nicht im Test): der angetippte Knopf verschwindet danach aus der Leiste;
@@ -9055,6 +9146,28 @@ function grenzLive(){
   z.textContent = w.length ? '! ' + w.join(' ') : '';
 }
 ['#mIso', '#mZs', '#mIdn', '#mT', '#mRpe'].forEach(sel => $(sel).addEventListener('input', grenzLive));
+/* v1.311 (Bewegungskonzept G5): beim Verlassen des Feldes quittiert sich der Wert – im
+   Bereich ein kurzer Haken am Feldende, über dem Grenz- oder Richtwert wackelt das Feld
+   einmal (rot ist es schon vom Tippen). Kein Ton, kein Vibrieren. */
+['#mIso', '#mZs', '#mIdn', '#mT', '#mRpe'].forEach(sel => {
+  const el = $(sel);
+  el.addEventListener('change', () => {
+    if(BEWEGUNG_AUS() || !draft || current !== 'circuit' || draft.special) return;
+    const v = el.value.trim(); if(!v || v === '0,' || num(v) == null) return;
+    grenzLive();
+    const u = el.closest('.unit'); if(!u) return;
+    u.querySelectorAll('.wert-ok').forEach(x => x.remove());
+    if(el.classList.contains('ungueltig')){
+      el.classList.remove('wackelt'); void el.offsetWidth; el.classList.add('wackelt');
+      setTimeout(() => el.classList.remove('wackelt'), 400);
+    } else {
+      u.insertAdjacentHTML('beforeend', '<svg class="wert-ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" '
+        + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>');
+      const h = u.querySelector('.wert-ok'); setTimeout(() => h && h.remove(), 1500);
+    }
+  });
+  el.addEventListener('input', () => { const u = el.closest('.unit'); if(u) u.querySelectorAll('.wert-ok').forEach(x => x.remove()); });
+});
 /* v1.171: kein Mangel, nur ein Hinweis */
 function idnHinweis(){
   const i = num($('#mIdn').value), br = segVal('#segDevice') === 'rcd' ? $('#cBreaker').value : breakerOf(draft);
@@ -9448,6 +9561,7 @@ function grundKacheln(sel){
   }
   box.innerHTML = [...sel.options].map(o => `<button class="sug${o.value === sel.value ? ' gewaehlt' : ''}" type="button" data-v="${esc(o.value)}">`
     + `${esc(o.value === 'other' ? 'Andere …' : o.textContent)}</button>`).join('');
+  kachelFuellen(box);                                // v1.311 (G4)
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
     sel.value = b.dataset.v; sel.dispatchEvent(new Event('change')); grundKacheln(sel);
   });
@@ -9670,10 +9784,31 @@ function waehleIn(sel, v){
   sel.value = v; sel.dispatchEvent(new Event('change'));
   return true;
 }
+/* v1.311 (Bewegungskonzept G4): die Tippstelle wird gemerkt; zeichnet sich die Gruppe
+   gleich danach neu, füllt sich die gewählte Kachel von dort aus. Der Knopf ist dann ein
+   neuer – erkannt wird er an Gruppe und Text. Ohne Tipp (Öffnen, Vorschlag) kein Füllen. */
+let kachelTipp = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.kacheln .sug');
+  if(!b || b.classList.contains('andere') || b.classList.contains('gewaehlt') || BEWEGUNG_AUS()){ kachelTipp = null; return; }
+  const r = b.getBoundingClientRect();
+  kachelTipp = {box: b.parentElement, text: b.textContent, t: Date.now(),
+    x: Math.round((e.clientX || r.left + r.width / 2) - r.left), y: Math.round((e.clientY || r.top + r.height / 2) - r.top)};
+}, true);
+function kachelFuellen(box){
+  const k = kachelTipp, b = box && box.querySelector('.sug.gewaehlt');
+  if(!k || !b || k.box !== box || Date.now() - k.t > 400 || b.textContent !== k.text) return;
+  /* nicht verbrauchen: nach einer Wahl zeichnet sich die Gruppe oft zweimal (Änderung + Malen) */
+  b.style.setProperty('--wx', k.x + 'px'); b.style.setProperty('--wy', k.y + 'px');
+  const w = b.offsetWidth, h = b.offsetHeight;      // bis zur fernsten Ecke, sonst wäre die Welle zu schnell vorbei
+  b.style.setProperty('--we', Math.ceil(Math.hypot(Math.max(k.x, w - k.x), Math.max(k.y, h - k.y))) + 'px');
+  b.classList.add('fuellt');
+}
 function kachelGruppe(box, eintraege, gewaehlt, wahl, andere){
   box.innerHTML = eintraege.map((e, i) =>
     `<button class="sug${e.mono ? ' mono' : ''}${e.v === gewaehlt ? ' gewaehlt' : ''}" type="button" data-i="${i}">${esc(kabelText(e.t))}</button>`).join('')
     + (andere ? `<button class="sug andere" type="button" data-andere="1">${esc(ANDERE)}</button>` : '');
+  kachelFuellen(box);
   box.querySelectorAll('button').forEach(b => b.onclick = () => {
     if(b.dataset.andere) andere(); else wahl(eintraege[+b.dataset.i].v);
     kachelnMalen();
@@ -11546,14 +11681,35 @@ function sigHatTinte(){
 }
 $('#btnSigSave').onclick = () => {
   if(sigGezeichnet && !sigHatTinte()){ toast('Das Feld ist leer – bitte unterschreiben', 'fehler'); return; }
+  let flug = null;
   if(sigGezeichnet){
     PROJ.signature = {mode:'now', at: Date.now(), data: $('#sigpad').toDataURL('image/png')};
     saveProj(); toast('Unterschrift übernommen');
+    flug = {r: $('#sigpad').getBoundingClientRect(), data: PROJ.signature.data};
   } else if(sigGeleert && PROJ.signature){
     PROJ.signature = null; saveProj(); toast('Unterschrift entfernt');
   }
   sigSchliessen();
+  if(flug) sigLanden(flug.r, flug.data);
 };
+/* v1.311 (Bewegungskonzept G12): nach „Fertig“ schrumpft die Unterschrift aus dem Vollbild
+   in ihre Vorschau im Abschluss – man sieht, wo sie geblieben ist */
+function sigLanden(r, data){
+  const ziel = $('#sigVorschau img');
+  if(BEWEGUNG_AUS() || !ziel || !r.width) return;
+  const q = ziel.getBoundingClientRect();
+  if(!q.width || q.bottom < 0 || q.top > innerHeight) return;
+  const g = document.createElement('img');
+  g.src = data; g.alt = ''; g.setAttribute('aria-hidden', 'true');
+  Object.assign(g.style, {position:'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px',
+    zIndex: 4400, pointerEvents:'none', transformOrigin:'0 0', objectFit:'contain'});
+  document.body.appendChild(g);
+  ziel.style.opacity = '0';
+  const a = g.animate([{transform:'none'}, {transform:`translate(${q.left - r.left}px, ${q.top - r.top}px) scale(${q.width / r.width}, ${q.height / r.height})`}],
+    {duration:340, easing:'cubic-bezier(.2,0,0,1)', fill:'forwards'});
+  const ende = () => { ziel.style.opacity = ''; g.remove(); };
+  a.onfinish = ende; setTimeout(ende, 800);
+}
 
 /* --- Export --- */
 function exportObj(){
@@ -11734,11 +11890,52 @@ function fvZeigen(i, versatz){
   }).catch(() => {});
   fvSetzen();
 }
+/* v1.311 (Bewegungskonzept G12): das Foto wächst aus seiner Vorschau heraus und kehrt beim
+   Schließen dorthin zurück (nur ungezoomt und solange die Vorschau zu sehen ist) */
+function fvVorschau(i){
+  const k = [...$$('.view.active [data-fotoi]')].find(x => +x.dataset.fotoi === i);
+  const img = k && k.querySelector('img');
+  if(!img) return null;
+  const r = img.getBoundingClientRect();
+  return r.width && r.bottom > 0 && r.top < innerHeight ? r : null;
+}
+function fvFlug(r){                                // Bühne: von der Vorschau r auf das Bild
+  const b = $('#fvBild'), q = b.getBoundingClientRect();
+  if(!q.width || !r) return null;
+  const s = Math.max(r.width / q.width, r.height / q.height);
+  const dx = (r.left + r.width / 2) - (q.left + q.width / 2), dy = (r.top + r.height / 2) - (q.top + q.height / 2);
+  return `translate(${dx}px, ${dy}px) scale(${s})`;
+}
 function fvOeffnen(i){
   FV.offen = true;
+  const von = BEWEGUNG_AUS() ? null : fvVorschau(i);
   $('#fotoView').hidden = false;
   document.documentElement.style.overflow = 'hidden';
   fvZeigen(i);
+  if(!von) return;
+  const v = $('#fotoView'), b = $('#fvBild');
+  v.style.opacity = '0';
+  let los = false;
+  const start = () => {
+    if(los || !FV.offen) return; los = true;
+    v.style.opacity = '';
+    const t = fvFlug(von);
+    v.animate([{backgroundColor:'rgba(13,16,11,0)'}, {backgroundColor:'rgb(13,16,11)'}], {duration:240, easing:'linear'});
+    $$('#fotoView .fv-kopf, #fotoView .fv-fuss').forEach(e => e.animate([{opacity:0}, {opacity:1}], {duration:200, delay:120, fill:'backwards'}));
+    if(t) $('#fvBuehne').animate([{transform:t}, {transform:'none'}], {duration:280, easing:'cubic-bezier(.2,0,0,1)'});
+  };
+  b.addEventListener('load', () => requestAnimationFrame(start), {once:true});
+  setTimeout(() => { if(!los){ los = true; v.style.opacity = ''; } }, 900);   // Bild kam nicht – ohne Flug
+}
+function fvZuAnimiert(){
+  const zu = BEWEGUNG_AUS() || FV.s !== 1 ? null : fvVorschau(FV.i);
+  const t = zu && fvFlug(zu);
+  if(!t){ fvSchliessen(); return; }
+  const v = $('#fotoView');
+  v.animate([{backgroundColor:'rgb(13,16,11)'}, {backgroundColor:'rgba(13,16,11,0)'}], {duration:240, easing:'linear', fill:'forwards'});
+  $$('#fotoView .fv-kopf, #fotoView .fv-fuss').forEach(e => e.animate([{opacity:1}, {opacity:0}], {duration:120, fill:'forwards'}));
+  const a = $('#fvBuehne').animate([{transform:'none'}, {transform:t}], {duration:260, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
+  a.onfinish = () => { fvSchliessen(); v.getAnimations({subtree:true}).forEach(x => x.cancel()); };
 }
 function fvSchliessen(){
   FV.offen = false;
@@ -11747,8 +11944,8 @@ function fvSchliessen(){
   if(FV.url){ try { URL.revokeObjectURL(FV.url); } catch(e){} FV.url = null; }
   $('#fvBild').removeAttribute('src');
 }
-$('#fvZu').onclick = fvSchliessen;
-$('#fvBuehne').addEventListener('click', e => { if(e.target.id === 'fvBuehne') fvSchliessen(); });
+$('#fvZu').onclick = fvZuAnimiert;                 // v1.311 (G12)
+$('#fvBuehne').addEventListener('click', e => { if(e.target.id === 'fvBuehne') fvZuAnimiert(); });
 $('#fvWeg').onclick = () => {
   const ps = (PROJ && PROJ.photos) || [];
   const f = ps[FV.i];
@@ -15359,7 +15556,14 @@ function dataUrlBlob(u){
 }
 const alsDatei = (inhalt, name, typ) => new File([new Blob([inhalt], {type: typ})], name, {type: typ});
 
+/* v1.311 (Bewegungskonzept G11): solange vorbereitet wird, läuft ein Streifen am Knopf */
 async function ablegen(wahl, nochmal, zwischen){
+  const k = current === 'finish' && !zwischen ? $('#btnExportDocs') : null;
+  if(k && !BEWEGUNG_AUS()) k.classList.add('laeuft');
+  try { return await ablegenKern(wahl, nochmal, zwischen); }
+  finally { if(k) k.classList.remove('laeuft'); }
+}
+async function ablegenKern(wahl, nochmal, zwischen){
   const p = PROJ, dateien = [];
   toast('Wird vorbereitet …', 'halten');           // v1.258: Fotos lesen dauert, bis das Teilen-Menü kommt
   /* Materialbestand: gebucht wird beim ersten Export und beim Export nach einer
@@ -15458,7 +15662,7 @@ async function ablegen(wahl, nochmal, zwischen){
     archVorher = null; delete PROJ.nachOffen;
     const l = archLesen; archLesen = false; saveProj(); archLesen = l;
   }
-  toast(zwischen ? 'Vorab ausgegeben' : (nochmal ? 'Erneut ausgegeben' : 'Ausgegeben – liegt in der Ablage'));   // v1.166
+  toast(zwischen ? 'Vorab ausgegeben' : (nochmal ? 'Erneut ausgegeben' : 'Ausgegeben – liegt in der Ablage'), 'fertig');   // v1.166, v1.311 mit Haken
 }
 /* Im Abschluss ist die Auswahl schon in der Ansicht getroffen – der Export
    nimmt sie unverändert und legt die Projektdaten immer mit dazu. */
@@ -15576,6 +15780,7 @@ function archiveNow(){
   saveArch();
   ablageHoch(eintrag);                         // Kurzangaben sofort, voller Stand hinterher
   const weg = PROJ.id;
+  try { ablageGeist = {html: projektKarte(PROJ), t: Date.now()}; } catch(e){ ablageGeist = null; }   // v1.311 (G11)
   PROJECTS = PROJECTS.filter(p => p.id !== PROJ.id); saveProjects();
   fbProjWeg(weg, false); // sonst käme die abgeschlossene Prüfung als offene zurück; Fotos bleiben
   PROJ = null;
@@ -17666,7 +17871,7 @@ fotosUmziehen().catch(() => {});      // Altfotos aus dem localStorage in den Bi
 korbAufraeumen();                                  // v1.174
 renderHome();
 go('home', false);
-requestAnimationFrame(startBildWeg);               // v1.273
+requestAnimationFrame(() => { startBildWeg(); homeAuftakt(); });   // v1.273, v1.311 (G14)
 /* v1.274 (Jean: still laden): App-Dateien auf dem Gerät halten, siehe sw.js */
 if('serviceWorker' in navigator && window.isSecureContext)
   navigator.serviceWorker.register('sw.js').catch(() => {});

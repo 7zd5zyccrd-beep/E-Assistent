@@ -676,11 +676,26 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   Prüfung `t310.mjs` (10 Fälle, Ziel per Schrittsuche `ziehBis` in `leer3.mjs`, Ziele außerhalb der Randzone),
   `t310b.mjs` (allein in der letzten Reihe verschieben), `t310c.mjs` (Gruppe, Bild).
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.310, 04.12.2026)
+- **v1.311 Bewegungspaket 2 (G4, G5, G11–G14):** G4 `kachelTipp` (Klick in der Einfangphase auf `.kacheln .sug`)
+  + `kachelFuellen(box)` am Ende von `kachelGruppe`/`grundKacheln`: die neu gezeichnete gewählte Kachel bekommt
+  `.fuellt` mit `--wx/--wy` (Tippstelle) und `--we` (fernste Ecke), radialer Verlauf über `@property --welle`;
+  nicht verbraucht (Gruppe zeichnet sich oft zweimal), gilt 400 ms. G5: `change` an `#mIso … #mRpe` – im Bereich
+  `.wert-ok` (Haken, 1,4 s), sonst `.wackelt`; nur Kreise, nicht die Zuleitung. G11: `ablegen` umhüllt
+  `ablegenKern` und setzt `.laeuft` an `#btnExportDocs`; `toast(msg, 'fertig')` mit gezeichnetem Haken;
+  `archiveNow` merkt `ablageGeist` (Karte als HTML), `renderHome` → `ablageGeistZeigen` (gleitet nach 380 ms
+  hinaus, Lücke schließt, dann leuchtet „Ablage“). G12: `fvOeffnen` fliegt die Bühne von der Vorschau
+  (`fvVorschau`, `fvFlug`) nach dem `load` des Bildes; `fvZuAnimiert` (Schließen, Tipp daneben) zurück, nur
+  ungezoomt und mit sichtbarer Vorschau. `sigLanden` lässt ein Abbild der Unterschrift ins `#sigVorschau img`
+  schrumpfen. G13: `leitungNeu` (Kennungen aus dem Blatt) → `leitungenLanden` nach „Fertig“. G14: `homeAuftakt`
+  einmal beim Start (nach `startBildWeg`, nicht hinter der Sperre). Prüfung `t311.mjs`.
+
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.311, 04.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
   E5 umgesetzt (v1.309, am Gerät ansehen); v1.310 Ziehen in freie TE/leere Reihen am Gerät ausprobieren.
+  v1.311: Kachel-Füllen, Messwert-Haken/Wackeln, Ausgeben, Foto/Unterschrift, neue Leitungen, Startseite ansehen.
+  Damit ist das Bewegungskonzept (E1–E6, G1–G14) umgesetzt.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
 - **Ziehen (v1.288, Einrasten v1.291):** Halten/Anheben/Federn/Ablegen/Einrasten am iPhone ansehen – Werte (Größe, Federn, 250 ms) nach Gefühl nachstellen.
