@@ -725,7 +725,34 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   v1.316 (Jean: unten zu knapp): senkrecht nach Augenmaß mittig (`padding:0 12px 4px` – Großbuchstaben sitzen
   tiefer als ihre Zeile). Von Jean bestätigt: „funktioniert optimal, Position super“, Mitte „so lassen“ (04.12.2026).
 
+## Festes TE-Raster (v1.317, Jean 04.12.2026: wie im Verteiler; 1 b, 2 a, 3 a, 4 a, 5, „+ Frei“ weg, Optik wie die TE-Skala)
+
+- Nur Neuinstallation (`planProjekt()`): die Nummern der Kreise sind die Wahrheit. `nummernAnwenden` ruft
+  `rasterBauen` (Kreise nach Nummer, jede Lücke eine freie Zeile `freiTe(n)` = `{kind:'frei', cid:'frei-n', te:'1'}`,
+  Kreise ohne Nummer per `rasterAnhang` hinter die letzte belegte TE bzw. an den nächsten Reihenanfang, Überlappung
+  rückt nach hinten, `amEnde` fällt weg). Die alten Regeln (Zusammenfassen, Rest, amEnde) stehen in `altFreiOrdnen`
+  und gelten nur noch ohne Raster. Bestehende Projekte behalten ihre Nummern.
+- `rasterEinsetzen(block, S)` (nur rechnen): Block dicht ab S; Folgende derselben Reihe rücken bis zur nächsten
+  freien Stelle, nie über das Reihenende → sonst `{ok:false, r}`; spätere Reihen unberührt. `rasterAnwenden`,
+  `rasterHinten`, `rasterLage`, `rasterEnde`. Benutzt von `rasterZiehen`, `planVersetzen`, „Ab N beginnen“,
+  FI/Gerät mit Markierung (sonst hinten), Trennen. „Nächste Reihe“: alles hinter Reihe r +12, Markierte ab r·12+1.
+  Entfernen und Zusammenlegen lassen Lücken (kein Code nötig). `#btnPlanFrei` ausgeblendet.
+- Anzeige: freie TE als `.frei-block` mit `.frei-te` (30 px, Nummer, „frei“), nicht markier- oder antippbar; die letzte
+  Reihe wird nur in der Anzeige bis 12 aufgefüllt.
+- `rasterZiehen` (statt `ordnenZiehen`/`bundZiehen` bei `planProjekt()`): nichts weicht aus. Ziel aus der Oberkante
+  der Zeile + 15 px gegen die beim Anheben gemessenen Ziele (`zielBei`): freie TE → Nummer (nahe am Reihenende rückt
+  das Ziel so weit vor, dass der Block passt), Kreis obere/untere Hälfte → davor/dahinter, Überschrift → Reihenanfang.
+  Herkunft als `.zieh-geist` (ihre TE frei), unten „Reihe n (neu)“ mit 12 TE (`.ord-tmp`). Gruppe (≥ 2 markiert): Karte
+  „n Kreise“, die übrigen fliegen hinein und bleiben unsichtbar an ihrem Platz (Rand unten ausgeglichen). Rückmeldung:
+  `.frei-te.an`, mitlaufende Nummern (`nr-neu`), `.zieh-text` bzw. „Kein Platz in Reihe n“ (`.kein-platz`), Lineal in der
+  Bereichsleiste. Loslassen: `lageHalten` mit FLIP; ohne Platz gleitet die Zeile zurück, Hinweis.
+- Noch da, aber im Raster tot (Aufräumen in v1.318): `ordnenZiehen`, `bundZiehen`, `freiEinsetzenListe`,
+  `leereReihenHalten`, `freiOffen`/−/+, alte Teile von `planVersetzen` und `btnPlanReihe`. Tests `z305`/`t310`/`t298`
+  prüfen das alte Modell. Neue Prüfung: `r317*.mjs` im Scratchpad.
+
 ## Offen – von Jean noch am Gerät zu prüfen (Stand v1.316, 04.12.2026)
+
+- **v1.317 Raster:** Ziehen über freie TE, Einfügen mit Nachrücken, „Kein Platz“, Gruppe, neue Reihe am iPhone.
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
