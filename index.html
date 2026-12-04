@@ -10,6 +10,14 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.313 04.12.2026 Bewegungen fluessiger (Jean: Wischen zwischen den Ansichten teils hakelig und flimmernd,
+                    Foto sprang am Ende des Zurueckzoomens): alle Bewegungen laufen jetzt nur noch ueber
+                    Verschieben, Vergroessern und Durchsichtigkeit – das rechnet die Grafik des iPhones,
+                    auch wenn die App gleichzeitig die neue Ansicht aufbaut. Vorher beschnitt und
+                    verdunkelte der Seitenwechsel die alte Ansicht (rechnet der Hauptprozessor, ruckelt
+                    unter Last). Das Foto wird beim Hinein- und Herauszoomen genau auf den Ausschnitt
+                    der Vorschau zugeschnitten – kein Sprung mehr am Ende. Ebenso Abdunkeln hinter
+                    Blaettern und Foto, Fortschrittsbalken, Umschalter, Absetzen nach dem Ziehen.
   v1.312 04.12.2026 Hinweise neben Bewegungen (Jean: "Unterschrift uebernommen" deckte die Unterschrift zu,
                     die gerade ins Feld schrumpfte; alles wie empfohlen): Hinweise entfallen, wo die
                     Bewegung dasselbe zeigt – Unterschrift, Leitung nach "Fertig", Zusammenlegen/Trennen,
@@ -2547,6 +2555,10 @@ button.foto-fehlt:disabled{opacity:.6;cursor:default}
   display:flex; flex-direction:column; touch-action:none;
 }
 #fotoView[hidden]{ display:none; }
+/* v1.313: der dunkle Grund als eigene Fläche – er blendet über die Deckkraft ein und aus */
+#fotoView{ background:none; }
+.fv-grund{ position:absolute; inset:0; background:#0D100B; }
+#fotoView > .fv-kopf, #fotoView > .fv-buehne{ position:relative; }
 .fv-kopf{
   display:flex; align-items:center; gap:6px; color:#fff;
   padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
@@ -3294,9 +3306,13 @@ input.ungueltig{border-color:var(--fault)!important;color:var(--fault)}   /* v1.
 #modal{
   /* Muss über dem Bildbetrachter liegen (4500), sonst erscheint die Rückfrage
      erst, wenn das Vollbild verlassen wird. */
-  position:fixed;inset:0;z-index:4600;background:rgba(8,11,13,.6);
+  position:fixed;inset:0;z-index:4600;
   display:flex;align-items:center;justify-content:center;padding:20px;
 }
+/* v1.313: das Abdunkeln ist eine eigene Fläche und blendet über die Deckkraft ein (Grafik des
+   Geräts) – vorher wurde die Hintergrundfarbe des ganzen Bildschirms je Bild neu gemalt */
+#modal::before{content:"";position:absolute;inset:0;background:rgba(8,11,13,.6);pointer-events:none}
+.modal-box{position:relative}
 .modal-box{
   background:var(--surface);border:2px solid var(--fault);border-radius:var(--r-btn);
   padding:18px;width:100%;max-width:460px;max-height:82vh;overflow:auto;
@@ -3331,9 +3347,11 @@ input.ungueltig{border-color:var(--fault)!important;color:var(--fault)}   /* v1.
 /* v1.257 (Designteam): Rückfragen gleiten herein (iPhone: von unten), Schließen
    ist sofort – @starting-style greift nur beim Erscheinen, nicht bei neuem Inhalt */
 @media (prefers-reduced-motion:no-preference){
-  #modal{transition:background-color var(--t-blatt) var(--k-std)}
+  #modal::before{animation:dimEin var(--t-blatt) var(--k-std)}
+  #modal.modal-geist::before{animation:none}
+  @keyframes dimEin{from{opacity:0}}
   #modal .modal-box{transition:transform var(--t-blatt) var(--k-an), opacity var(--t-blatt) var(--k-an)}
-  @starting-style{ #modal{background-color:rgba(8,11,13,0)} #modal .modal-box{opacity:0;transform:translateY(12px)} }
+  @starting-style{ #modal .modal-box{opacity:0;transform:translateY(12px)} }
   @media (max-width:700px){ @starting-style{ #modal .modal-box{opacity:1;transform:translateY(100%)} } }
 }
 
@@ -3590,6 +3608,9 @@ body[data-netz="an"][data-abgleich] #btnWolke .an{display:none}
 .view.abgang{display:flex!important;flex-direction:column;position:fixed;z-index:35;overflow:hidden;pointer-events:none;
   background:var(--enclosure);box-sizing:border-box;animation:none}
 .abgang-kante{position:fixed;z-index:36;width:0;pointer-events:none;box-shadow:-6px 0 18px 2px rgba(0,0,0,.2)}
+/* v1.313: Hülle für den Inhalt der alten Ansicht beim Vorwärtswechsel (nur transform) */
+.abgang-innen{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column}
+.abgang-dunkel{position:absolute;left:0;width:100%;height:100%;background:#000;opacity:0;z-index:50;pointer-events:none}
 
 /* ---------- v1.309 Reihen-Lineal in den Überschriften (E5) ---------- */
 #boardBody .row-head[data-r]{gap:10px}
@@ -4820,6 +4841,7 @@ function nameGross(s){
 </div>
 
 <div id="fotoView" hidden>
+  <div class="fv-grund" aria-hidden="true"></div>
   <div class="fv-kopf">
     <span class="fv-zaehler" id="fvZaehler"></span>
     <button class="fv-knopf weg" id="fvWeg" type="button">Löschen</button>
@@ -4973,7 +4995,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.312';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.313';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 04.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -6032,9 +6054,16 @@ function abgangFertig(){
   abgang = null;
   anims.forEach(a => { try { a.cancel(); } catch(e){} });
   if(kante) kante.remove();
+  if(abgang_innen(v)){                               // v1.313: Inhalt zurück an seinen Platz
+    const innen = abgang_innen(v);
+    while(innen.firstChild) v.insertBefore(innen.firstChild, innen);
+    innen.remove();
+    v.querySelectorAll(':scope > .abgang-dunkel').forEach(x => x.remove());
+  }
   v.classList.remove('abgang'); v.style.cssText = ''; v.scrollTop = 0;
   if(bar) bar.style.transform = '';
 }
+const abgang_innen = v => [...v.children].find(x => x.classList.contains('abgang-innen'));
 function abgangHalten(von, nach, push){
   /* zwei Wechsel im selben Augenblick (go('board') und gleich openCircuit): nur der erste zählt */
   if(abgangFrisch) return null;
@@ -6066,8 +6095,24 @@ function abgangSpielen(a){
     /* die neue Ansicht liegt fest darunter; die alte rückt nach links und gibt von rechts her
        den Blick frei – mit einer Schattenkante sieht das aus wie ein hereingeschobenes Blatt */
     a.v.style.zIndex = '35';
-    a.anims.push(a.v.animate([{transform:'none', clipPath:'inset(0 0 0 0)', filter:'brightness(1)'},
-      {transform:'translateX(-30%)', clipPath:'inset(0 70% 0 0)', filter:'brightness(.9)'}], {duration:dauer, easing:k, fill:'forwards'}));
+    /* v1.313 (Jean: Wischen hakelig/flimmernd): vorher clip-path und filter – beides rechnet
+       Safari auf dem Hauptprozessor, der gerade die neue Ansicht aufbaut. Jetzt dasselbe Bild
+       nur mit Verschieben: die Ansicht (beschneidet ihren Inhalt) wandert ganz nach links,
+       ihr Inhalt in einer Hülle um 70 % zurück – sichtbar bleibt [−30 %, Rand]; Abdunkeln
+       als schwarze Fläche mit Deckkraft. Alles für die Grafik des Geräts. */
+    const sc = a.v.scrollTop, innen = document.createElement('div');
+    innen.className = 'abgang-innen';
+    innen.style.padding = a.v.style.padding;
+    while(a.v.firstChild) innen.appendChild(a.v.firstChild);
+    a.v.appendChild(innen);
+    a.v.style.padding = '0';
+    a.v.scrollTop = sc;
+    const dunkel = document.createElement('i');
+    dunkel.className = 'abgang-dunkel'; dunkel.style.top = a.v.scrollTop + 'px';
+    a.v.appendChild(dunkel);
+    a.anims.push(a.v.animate([{transform:'none'}, {transform:'translateX(-100%)'}], {duration:dauer, easing:k, fill:'forwards'}));
+    a.anims.push(innen.animate([{transform:'none'}, {transform:'translateX(70%)'}], {duration:dauer, easing:k, fill:'forwards'}));
+    a.anims.push(dunkel.animate([{opacity:0}, {opacity:.1}], {duration:dauer, easing:k, fill:'forwards'}));
     const kante = document.createElement('i');
     kante.className = 'abgang-kante';
     kante.style.cssText = `top:${a.v.style.top};height:${a.v.style.height};left:${a.ar.left}px`;
@@ -6330,9 +6375,17 @@ function ablageGeistZeigen(){
   const ab = $('#view-home [data-go="archive"]');
   karte.animate([{transform:'none', opacity:1}, {transform:'translateX(45%)', opacity:0}],
     {duration:280, delay:380, easing:'cubic-bezier(.4,0,1,1)', fill:'both'});
-  const zu = d.animate([{height:h + 'px'}, {height:'0px', marginBottom:'-10px'}],
-    {duration:220, delay:640, easing:'cubic-bezier(.2,0,0,1)', fill:'forwards'});
-  zu.onfinish = () => { d.remove(); if(ab) aufleuchten(ab); };
+  /* v1.313: die Lücke schließt sich, indem alles darunter hochgleitet (statt die Höhe zu ändern) */
+  const weg = karte.animate([{opacity:0}, {opacity:0}], {duration:1, delay:660, fill:'forwards'});
+  weg.onfinish = () => {
+    const hoch = d.offsetHeight + (parseFloat(getComputedStyle(d).marginBottom) || 0);
+    const folgende = [];
+    for(let n = d; n && n !== $('#view-home'); n = n.parentElement)
+      for(let x = n.nextElementSibling; x; x = x.nextElementSibling) folgende.push(x);
+    d.remove();
+    folgende.forEach(x => x.animate([{transform:`translateY(${hoch}px)`}, {transform:'none'}], {duration:240, easing:'cubic-bezier(.2,0,0,1)'}));
+    if(ab) setTimeout(() => aufleuchten(ab), 200);
+  };
   setTimeout(() => d.isConnected && d.remove(), 1500);
 }
 /* v1.311 (Bewegungskonzept G14): beim Öffnen der App bauen sich die Projektkarten gestaffelt
@@ -6347,8 +6400,10 @@ function homeAuftakt(){
     k.animate([{opacity:0, transform:'translateY(10px)'}, {opacity:1, transform:'none'}],
       {duration:260, delay:120 + i * 40, easing:'cubic-bezier(.2,0,0,1)', fill:'backwards'});
     const b = k.querySelector('.fortschritt i');
-    if(b && b.style.width && b.style.width !== '0%') b.animate([{width:'0%'}, {width:b.style.width}],
-      {duration:520, delay:240 + i * 40, easing:'cubic-bezier(.2,0,0,1)', fill:'backwards'});
+    if(b && b.style.width && b.style.width !== '0%'){   // v1.313: Verschieben statt Breite (Grafik, nicht Hauptprozessor)
+      b.style.transformOrigin = 'left center';
+      b.animate([{transform:'scaleX(0)'}, {transform:'scaleX(1)'}], {duration:520, delay:240 + i * 40, easing:'cubic-bezier(.2,0,0,1)', fill:'backwards'});
+    }
   });
 }
 function renderHome(){
@@ -7475,8 +7530,10 @@ function sanftSpielen(vorher, gehoben){
     const d = alt - r.top;
     /* v1.288: die gezogene Zeile setzt sich beim Ablegen ab – Größe und Schatten klingen aus */
     if(gehoben && gehoben.has(k)){
-      el.animate([{transform:`translateY(${d}px) scale(1.03)`, boxShadow:'0 10px 24px rgba(0,0,0,.28)', zIndex:5},
-        {transform:'none', boxShadow:'0 0 0 rgba(0,0,0,0)', zIndex:5}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'}); n++;
+      /* v1.313: Lage für die Grafik getrennt vom Schatten – zusammen in einer Animation rechnete
+         Safari beides auf dem Hauptprozessor */
+      el.animate([{transform:`translateY(${d}px) scale(1.03)`}, {transform:'none'}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
+      el.animate([{boxShadow:'0 10px 24px rgba(0,0,0,.28)', zIndex:5}, {boxShadow:'0 0 0 rgba(0,0,0,0)', zIndex:5}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'}); n++;
       return;
     }
     if(Math.abs(d) < 1) return;
@@ -11915,14 +11972,21 @@ function fvVorschau(i){
   const img = k && k.querySelector('img');
   if(!img) return null;
   const r = img.getBoundingClientRect();
-  return r.width && r.bottom > 0 && r.top < innerHeight ? r : null;
+  if(!(r.width && r.bottom > 0 && r.top < innerHeight)) return null;
+  return {left:r.left, top:r.top, width:r.width, height:r.height, radius:getComputedStyle(img).borderTopLeftRadius};
 }
 function fvFlug(r){                                // Bühne: von der Vorschau r auf das Bild
   const b = $('#fvBild'), q = b.getBoundingClientRect();
   if(!q.width || !r) return null;
   const s = Math.max(r.width / q.width, r.height / q.height);
   const dx = (r.left + r.width / 2) - (q.left + q.width / 2), dy = (r.top + r.height / 2) - (q.top + q.height / 2);
-  return `translate(${dx}px, ${dy}px) scale(${s})`;
+  /* v1.313 (Jean: am Ende des Zurückzoomens sprang es): die Vorschau zeigt einen quadratischen,
+     runden Ausschnitt – das fliegende Bild wird genau darauf zugeschnitten, sonst ragte es bis
+     zum letzten Bild über die Vorschau hinaus und verschwand dann schlagartig */
+  const tw = r.width / s, th = r.height / s, ox = Math.max(0, (q.width - tw) / 2), oy = Math.max(0, (q.height - th) / 2);
+  const rad = (parseFloat(r.radius) || 0) / s;
+  return {t:`translate(${dx}px, ${dy}px) scale(${s})`,
+          schnitt:`inset(${oy}px ${ox}px ${oy}px ${ox}px round ${rad}px)`, voll:`inset(0px 0px 0px 0px round 0px)`};
 }
 function fvOeffnen(i){
   FV.offen = true;
@@ -11937,23 +12001,28 @@ function fvOeffnen(i){
   const start = () => {
     if(los || !FV.offen) return; los = true;
     v.style.opacity = '';
-    const t = fvFlug(von);
-    v.animate([{backgroundColor:'rgba(13,16,11,0)'}, {backgroundColor:'rgb(13,16,11)'}], {duration:240, easing:'linear'});
-    $$('#fotoView .fv-kopf, #fotoView .fv-fuss').forEach(e => e.animate([{opacity:0}, {opacity:1}], {duration:200, delay:120, fill:'backwards'}));
-    if(t) $('#fvBuehne').animate([{transform:t}, {transform:'none'}], {duration:280, easing:'cubic-bezier(.2,0,0,1)'});
+    const f = fvFlug(von);
+    $('#fotoView .fv-grund').animate([{opacity:0}, {opacity:1}], {duration:240, easing:'linear'});
+    $$('#fotoView .fv-kopf').forEach(e => e.animate([{opacity:0}, {opacity:1}], {duration:200, delay:120, fill:'backwards'}));
+    if(f){
+      $('#fvBuehne').animate([{transform:f.t}, {transform:'none'}], {duration:280, easing:'cubic-bezier(.2,0,0,1)'});
+      b.animate([{clipPath:f.schnitt}, {clipPath:f.voll}], {duration:280, easing:'cubic-bezier(.2,0,0,1)'});
+    }
   };
   b.addEventListener('load', () => requestAnimationFrame(start), {once:true});
   setTimeout(() => { if(!los){ los = true; v.style.opacity = ''; } }, 900);   // Bild kam nicht – ohne Flug
 }
 function fvZuAnimiert(){
-  const zu = BEWEGUNG_AUS() || FV.s !== 1 ? null : fvVorschau(FV.i);
-  const t = zu && fvFlug(zu);
-  if(!t){ fvSchliessen(); return; }
-  const v = $('#fotoView');
-  v.animate([{backgroundColor:'rgb(13,16,11)'}, {backgroundColor:'rgba(13,16,11,0)'}], {duration:240, easing:'linear', fill:'forwards'});
-  $$('#fotoView .fv-kopf, #fotoView .fv-fuss').forEach(e => e.animate([{opacity:1}, {opacity:0}], {duration:120, fill:'forwards'}));
-  const a = $('#fvBuehne').animate([{transform:'none'}, {transform:t}], {duration:260, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
-  a.onfinish = () => { fvSchliessen(); v.getAnimations({subtree:true}).forEach(x => x.cancel()); };
+  const zu = BEWEGUNG_AUS() || FV.s !== 1 || FV.x || FV.y ? null : fvVorschau(FV.i);
+  const f = zu && fvFlug(zu);
+  if(!f){ fvSchliessen(); return; }
+  const v = $('#fotoView'), k = {duration:260, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'};
+  $('#fotoView .fv-grund').animate([{opacity:1}, {opacity:0}], {duration:240, easing:'linear', fill:'forwards'});
+  $$('#fotoView .fv-kopf').forEach(e => e.animate([{opacity:1}, {opacity:0}], {duration:120, fill:'forwards'}));
+  $('#fvBild').animate([{clipPath:f.voll}, {clipPath:f.schnitt}], k);
+  const a = $('#fvBuehne').animate([{transform:'none'}, {transform:f.t}], k);
+  /* v1.313: erst im nächsten Bild schließen – das Abbild steht dann genau auf der Vorschau */
+  a.onfinish = () => requestAnimationFrame(() => { fvSchliessen(); v.getAnimations({subtree:true}).forEach(x => x.cancel()); });
 }
 function fvSchliessen(){
   FV.offen = false;
@@ -17684,7 +17753,8 @@ document.addEventListener('click', e => {
     s.classList.add('seg-gleitet');
     s.append(f);
     const dauer = 220;
-    f.animate([{transform:`translateX(${a.left - z.left}px)`, width:a.width + 'px'}, {transform:'none', width:z.width + 'px'}], {duration:dauer, easing:K_WEICH});
+    f.style.transformOrigin = '0 0';                 // v1.313: Breite über scaleX – Grafik statt Hauptprozessor
+    f.animate([{transform:`translateX(${a.left - z.left}px) scaleX(${a.width / z.width})`}, {transform:'none'}], {duration:dauer, easing:K_WEICH});
     neu.animate([{color:farbeAus}, {color:getComputedStyle(neu).color}], {duration:dauer, easing:'ease-out'});
     von.animate([{color:farbeAn}, {color:getComputedStyle(von).color}], {duration:dauer, easing:'ease-out'});
     setTimeout(() => { f.remove(); s.classList.remove('seg-gleitet'); }, dauer + 20);
@@ -17781,7 +17851,7 @@ window.abgleichLaeuft = p => {
     const geist = letztesBild; letztesBild = null;
     document.body.appendChild(geist);
     const gb = geist.querySelector('.modal-box'), handy = innerWidth <= 700;
-    geist.animate([{backgroundColor:'rgba(8,11,13,.6)'}, {backgroundColor:'rgba(8,11,13,0)'}], {duration:240, easing:'ease-out', fill:'forwards'});
+    geist.animate([{opacity:1}, {opacity:0}], {duration:240, easing:'ease-out', fill:'forwards', pseudoElement:'::before'});   // v1.313
     gb.animate([{transform:gb.style.transform || 'none', opacity:1}, handy ? {transform:'translateY(100%)', opacity:1} : {transform:'translateY(12px)', opacity:0}],
       {duration:handy ? 260 : 180, easing:'cubic-bezier(.4,0,.6,1)', fill:'forwards'}).onfinish = () => geist.remove();
   }).observe(modal, {attributes:true, attributeFilter:['hidden']});

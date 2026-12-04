@@ -697,13 +697,27 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   (`planHinweisErst(k)`, `PROJ.hinweise`). Geblieben: Hinweise mit Knopf, FI-Abdeckung, „FI-Typ … übernommen“,
   Fehler, Foto, Lager, Einstellungen. Neue Bewegungen: keinen Hinweis dazu, der dasselbe sagt. Prüfung `t312.mjs`.
 
-## Offen – von Jean noch am Gerät zu prüfen (Stand v1.312, 04.12.2026)
+- **v1.313 Bewegungen flüssig (Jean: Wischen hakelig/flimmernd, Foto sprang am Ende):** Regel für alle Bewegungen:
+  nur `transform` und `opacity` animieren (rechnet die Grafik, auch während die App die neue Ansicht aufbaut);
+  `clip-path`, `filter`, `width`/`height`, Hintergrundfarbe rechnet Safari auf dem Hauptprozessor – und nimmt dann die
+  ganze Animation dorthin mit, darum Schatten/`zIndex` als eigene Animation. Seitenwechsel vorwärts: Inhalt der alten
+  Ansicht kommt in `.abgang-innen` (Ansicht −100 %, Hülle +70 %), Abdunkeln `.abgang-dunkel`; `abgangFertig` setzt die
+  Kinder zurück. Foto: `.fv-grund` (Deckkraft), `fvFlug` liefert `{t, schnitt, voll}` – das Bild wird beim Fliegen auf
+  den runden, quadratischen Ausschnitt der Vorschau zugeschnitten (vorher ragte es hinaus und verschwand schlagartig);
+  Schließen erst im nächsten Bild. Blätter: Abdunkeln als `#modal::before` (`dimEin`, Abbild per `pseudoElement`).
+  Startseite: Balken `scaleX`, Lücke nach dem Ablegen per Hochgleiten. Umschalter-Fläche `scaleX`. Bewusst gelassen
+  (kurz, nur nach einem Tipp bei ruhiger App): `aufgehen` (Höhe), Entfernen im Ordnen (Höhe), Leuchten (Schatten),
+  Kachel-Welle, Zuschnitt des Fotos. Chromium rechnet clip-path/filter selbst auf der Grafik – der Unterschied zeigt
+  sich nur auf dem iPhone; `t313.mjs` prüft, dass der Wechsel bei blockiertem Hauptprozessor weiterläuft.
+
+## Offen – von Jean noch am Gerät zu prüfen (Stand v1.313, 04.12.2026)
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
   E5 umgesetzt (v1.309, am Gerät ansehen); v1.310 Ziehen in freie TE/leere Reihen am Gerät ausprobieren.
   v1.311: Kachel-Füllen, Messwert-Haken/Wackeln, Ausgeben, Foto/Unterschrift, neue Leitungen, Startseite ansehen.
   v1.312: weniger Hinweise – fehlt irgendwo eine Rückmeldung?
+  v1.313: Wischen zwischen den Ansichten und Foto schließen ruckelfrei? Auch im Stromsparmodus (dort nur 30 Bilder/s).
   Damit ist das Bewegungskonzept (E1–E6, G1–G14) umgesetzt.
 
 - **Erfassen Pakete A/B (v1.289/v1.290):** Optik, FI-Name, „n markiert“, „?“ am Gerät ansehen.
