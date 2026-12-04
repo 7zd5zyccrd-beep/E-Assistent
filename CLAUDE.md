@@ -742,7 +742,8 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
 - `rasterZiehen` (statt `ordnenZiehen`/`bundZiehen` bei `planProjekt()`): nichts weicht aus. Ziel aus der Oberkante
   der Zeile + 15 px gegen die beim Anheben gemessenen Ziele (`zielBei`): freie TE → Nummer (nahe am Reihenende rückt
   das Ziel so weit vor, dass der Block passt), Kreis obere/untere Hälfte → davor/dahinter, Überschrift → Reihenanfang.
-  Herkunft als `.zieh-geist` (ihre TE frei), unten „Reihe n (neu)“ mit 12 TE (`.ord-tmp`). Gruppe (≥ 2 markiert): Karte
+  Herkunft: seit v1.318 (Jean: „freie TE sind freie TE“) verlässt die Zeile den Fluss (`position:absolute`), ihre TE
+  werden normale `.frei-te` im angrenzenden `.frei-block` derselben Reihe, der Rest gleitet 200 ms nach. Unten „Reihe n (neu)“ mit 12 TE (`.ord-tmp`). Gruppe (≥ 2 markiert): Karte
   „n Kreise“, die übrigen fliegen hinein und bleiben unsichtbar an ihrem Platz (Rand unten ausgeglichen). Rückmeldung:
   `.frei-te.an`, mitlaufende Nummern (`nr-neu`), `.zieh-text` bzw. „Kein Platz in Reihe n“ (`.kein-platz`), Lineal in der
   Bereichsleiste. Loslassen: `lageHalten` mit FLIP; ohne Platz gleitet die Zeile zurück, Hinweis.
@@ -752,7 +753,7 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
 
 ## Offen – von Jean noch am Gerät zu prüfen (Stand v1.316, 04.12.2026)
 
-- **v1.317 Raster:** Ziehen über freie TE, Einfügen mit Nachrücken, „Kein Platz“, Gruppe, neue Reihe am iPhone.
+- **v1.317/v1.318 Raster:** Ziehen über freie TE, Einfügen mit Nachrücken, „Kein Platz“, Gruppe, neue Reihe am iPhone.
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
   Drücken), Bewegungspaket und Seitenwechsel am iPhone ansehen – Werte (Dauer, Federn) nach Gefühl nachstellen.
