@@ -858,6 +858,11 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   Nachbarn passen. Relais/Eltako → Stromstoßschalter, „16 A“ allein ist kein
   B16, Gerät nur mit Marke → „LS~“. Warnung `#samKlein` bei zu kleiner Schrift.
   Prüfstand und offene Punkte in `sam-werkstatt/docs/SAM-STAND.md`, Abschnitt 13.
+- **Zu klein früher zeigen (v1.320, Jean 06.12.2026: ja, nur als Angebot):** `samZuKlein()` (Lesung der aktuellen
+  Beschreibung mit `klein`), `samKleinZeigen()` am Ende von `samLesen`, in `samKamZeigen`, `samNaechstZeigen`, `renderSam`:
+  gelber Streifen `#skKlein` (Kamera der App, nur beim Verteiler; Tipp → `SK.art='beschreibung'`), `#snKlein`
+  (Zwischenseite → `samFoto('beschreibung')`), Karte `#samKleinSam` in der SAM-Ansicht. Anlass: SLM-Versuch H – die
+  Größenprüfung trennt die schwachen Probefotos (Liste klein an der Tür), die Warnung kam aber erst in der Übernahmeliste.
 - Kamera (v1.157): zwischen den Fotos das Video nur `visibility:hidden`, nie
   `hidden` – iOS behielt sonst die alte, kleine Größe für das zweite Foto.
 

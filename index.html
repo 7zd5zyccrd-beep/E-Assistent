@@ -10,6 +10,13 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.320 06.12.2026 SAM (Jean: Warnung „Beschreibung sehr klein“ frueher zeigen, nur als Angebot): ergibt die
+                    Lesung, dass die Liste im Foto zu klein war, erscheint sofort ein gelber Streifen
+                    „Beschreibung zu klein im Bild – naeher heran und neu fotografieren“ – in der Kamera der
+                    App beim Verteiler, auf der Seite „Jetzt fotografieren“ und in der SAM-Ansicht. Ein Tipp
+                    nimmt die Beschreibung neu auf; wer nicht will, macht einfach weiter. Anlass: auf den
+                    Probefotos waren die schwachen Lesungen genau die Fotos mit kleiner Liste an der Tuer,
+                    die Warnung kam aber erst in der Uebernahmeliste.
   v1.319 04.12.2026 Erfassen aufgeraeumt (Jean): das Wort „frei“ im ersten freien Streifen entfaellt
                     (die Streifen sprechen fuer sich). Alles aus der Zeit vor dem Raster ist heraus –
                     altes Ziehen mit Ausweichen, Gruppenkarte, freie Bloecke mit Breite und „bis
@@ -3301,6 +3308,14 @@ input.ungueltig{border-color:var(--fault)!important;color:var(--fault)}   /* v1.
   display:flex; align-items:center; justify-content:center; background:var(--brand); color:#0D100B;
 }
 .sn-tipp{ font-size:15px; }
+/* v1.320: Liste im Foto zu klein – Angebot, die Beschreibung neu aufzunehmen */
+.sam-klein-streifen{
+  display:block; width:auto; margin:10px 16px 0; padding:12px 14px; border:0; border-radius:var(--r-btn);
+  background:#E7B64A; color:#1A1A12; font-family:var(--f-body); font-size:15px; line-height:1.3;
+  text-align:left; cursor:pointer; min-height:var(--tap);
+}
+.sam-klein-streifen strong{ display:block; font-weight:700; }
+.sam-klein-streifen[hidden]{ display:none; }
 .sn-spaeter{
   background:none; border:0; color:#fff; opacity:.75; cursor:pointer; align-self:center;
   font-family:var(--f-body); font-size:15px; padding:10px 24px; min-height:var(--tap); margin-bottom:8px;
@@ -4334,6 +4349,8 @@ function nameGross(s){
         <div class="sam-text"><strong>Verteilerbeschreibung</strong>
           <div class="muted small">Die ganze Liste, möglichst gerade und formatfüllend.</div>
           <div class="sam-lesung" id="samLesung" hidden></div>
+          <div class="warn gelb" id="samKleinSam" hidden style="margin:8px 0"><strong>Beschreibung zu klein im Bild</strong>
+            Das Ergebnis ist unsicher. Näher heran und mit „Neu aufnehmen“ noch einmal fotografieren.</div>
           <button class="btn" id="samB_beschreibung" type="button">Foto aufnehmen</button>
           <button class="btn ghost" id="samM_beschreibung" type="button" hidden>Aus Fotos</button>
           <button class="btn ghost" id="samNeuLesen" type="button" hidden>Neu lesen</button></div>
@@ -4838,6 +4855,7 @@ function nameGross(s){
 <!-- v1.125: Zwischenseite nach dem Foto der Beschreibung – ein Tipp öffnet die
      Kamera für den Verteiler (iOS öffnet sie nur aus einer Berührung heraus) -->
 <div id="samNaechst" hidden>
+  <button class="sam-klein-streifen" id="snKlein" type="button" hidden><strong>Beschreibung zu klein im Bild</strong>Näher heran und neu fotografieren – hier antippen.</button>
   <button class="sn-flaeche" id="snFoto" type="button">
     <span class="sn-erledigt">&#10003; Verteilerbeschreibung aufgenommen</span>
     <span class="sn-jetzt">Jetzt fotografieren</span>
@@ -4853,6 +4871,7 @@ function nameGross(s){
 
 <!-- v1.143: Kamera der App für SAM -->
 <div id="samKam" hidden>
+  <button class="sam-klein-streifen" id="skKlein" type="button" hidden><strong>Beschreibung zu klein im Bild</strong>Näher heran und neu fotografieren – hier antippen.</button>
   <div class="sk-kopf"><span class="sk-jetzt">Jetzt fotografieren</span><span class="sk-art" id="skArt"></span></div>
   <div class="sk-buehne"><video id="skVideo" playsinline muted autoplay></video><img id="skBild" alt="" hidden></div>
   <p class="sk-hinweis" id="skHinweis"></p>
@@ -5037,8 +5056,8 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.319';                    // siehe Änderungsliste im Dateikopf
-const BUILD        = VERSION + ' · 04.12.2026';
+const VERSION      = 'v1.320';                    // siehe Änderungsliste im Dateikopf
+const BUILD        = VERSION + ' · 06.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
 const DAUER_WARN   = 100;                        // zu lang: unplausibel im Protokoll
@@ -12123,6 +12142,7 @@ function samKamZeigen(){
   $('#skVideo').style.visibility = vorschau ? 'hidden' : ''; $('#skBild').hidden = !vorschau;
   $('#skAufnahme').hidden = vorschau; $('#skPruefen').hidden = !vorschau;
   $('#skHinweis').textContent = vorschau ? 'Ist die Schrift gut lesbar?' : 'Auslösen und kurz ruhig halten';
+  samKleinZeigen();
 }
 async function samKamLicht(an){
   if(!SK.spur) return;
@@ -12219,8 +12239,31 @@ $('#samNeuLesen').onclick = async () => {
    iOS erlaubt das nur aus einer Berührung heraus. Deshalb füllt nach dem
    Foto der Beschreibung eine Fläche den Bildschirm, die sagt, was jetzt dran
    ist; ein Tipp darauf öffnet die Kamera. */
+/* v1.320 (Jean: die Warnung „Beschreibung sehr klein“ kam erst in der
+   Übernahmeliste, wenn er schon weiter war; nur als Angebot): sobald die
+   Lesung der aktuellen Beschreibung „zu klein“ meldet, zeigen Kamera der App
+   (beim Verteiler), Zwischenseite und SAM-Ansicht einen gelben Streifen. Ein
+   Tipp nimmt die Beschreibung neu auf; die neue Lesung entscheidet neu. */
+function samZuKlein(){
+  const l = PROJ && PROJ.samLesung, sam = (PROJ && PROJ.sam) || {};
+  return !!(l && !l.laeuft && l.klein && l.fid === sam.beschreibung && !PROJ.probe);
+}
+function samKleinZeigen(){
+  const k = samZuKlein();
+  $('#skKlein').hidden = !(k && SK.art === 'verteiler');
+  $('#snKlein').hidden = !k;
+  $('#samKleinSam').hidden = !k;
+}
+$('#skKlein').onclick = () => {
+  if(!PROJ) return;
+  SK.art = 'beschreibung'; SK.blob = null;
+  SK.nurEins = !!(PROJ.sam || {}).verteiler;      // ohne Verteilerfoto geht es danach dort weiter
+  samKamZeigen();
+};
+$('#snKlein').onclick = e => { e.stopPropagation(); samNaechstZeigen(false); samFoto('beschreibung'); };
 function samNaechstZeigen(an){
   $('#samNaechst').hidden = !an;
+  if(an) samKleinZeigen();
   if(an) $('#snTipp').textContent = CFG.samTest ? 'Antippen öffnet die Fotos' : 'Antippen öffnet die Kamera';
 }
 $('#snFoto').onclick = () => { samNaechstZeigen(false); samFoto('verteiler', !!CFG.samTest); };
@@ -12288,6 +12331,7 @@ function renderSam(){
     }).catch(() => {});
   });
   samLaufZeigen();
+  samKleinZeigen();
   const l = PROJ.samLesung;
   const z = $('#samLesung');
   z.hidden = !l || !!l.laeuft;                           // v1.115: läuft → nur das Bild zeigt es
@@ -12957,6 +13001,7 @@ async function samLesen(P, fid, datei, tidP, nochmal){
   samLeserFreigeben(SAM_LESER);
   samAnsicht();
   samListeAuffrischen(P);
+  if(P === PROJ) samKleinZeigen();               // v1.320: sofort, auch über Kamera und Zwischenseite
 }
 /* v1.118 (Jean, iPhone: "Out of memory" beim Start der Geräteerkennung):
    ist die Beschreibung gelesen, wird ihre Erkennung freigegeben – das
