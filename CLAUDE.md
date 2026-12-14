@@ -44,7 +44,7 @@ GitHub Pages aus `main` ausgeliefert. Nutzer ist Jean, Elektriker, kein Entwickl
   nächsten Lauf starten, Entscheidung in `SLM-STEUERUNG.md` festhalten, kurz berichten. Ausnahme: Änderungen an
   SAM in dieser App (`sam.html`, `sam-geraete.html`) weiter nur nach Freigabe. Geänderten Code auf den Mac bringen
   nur mit Jeans Freigabe der Fassung (Sicherheitsregel). Erinnerungen in eine an den Mac gebundene Sitzung lassen
-  sich von dort nicht stellen.
+  sich von dort nicht stellen; ein Cloud-Wecker per geplanter Aufgabe scheitert auch (dort fehlt `send_message`, 14.12.).
 - **Vor jedem Push testen** (siehe unten). Wo es etwas zu sehen gibt, Bilder mit
   `SendUserFile` schicken. Ehrlich sagen, was sich hier nicht prüfen lässt
   (echtes iOS-Verhalten, Tastatur, Kamera, Fingergefühl).
