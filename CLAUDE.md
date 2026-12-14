@@ -37,6 +37,14 @@ GitHub Pages aus `main` ausgeliefert. Nutzer ist Jean, Elektriker, kein Entwickl
   archivieren nur auf Jeans Wort. Höchstens ein Helfer gleichzeitig, keine stündlichen Prüfungen.
 - **Lesemodell (SLM) für SAM:** Stand und Geschichte in `sam-werkstatt`, Zweig `claude/zuschnitt-probe`,
   `docs/umbau/SLM-STEUERUNG.md`. Seit 14.12.2026 pausiert; Training künftig auf Jeans Mac (Zweig `claude/slm-mac`).
+  **Mac-Lauf (14.12.2026):** eingerichtet (`mac/einrichten.sh`, MPS läuft), erster Nachtlauf seit 17:37 auf
+  `MacBook-Air-von-Hagen`, Ordner `~/Claude Projekte/sam-werkstatt` (Remote Control, Cloud-Schalter an). Ergebnis in
+  `~/SAM-SLM/ergebnis.txt`. Nachtlauf startet Jean im Terminal (vom Remote-Befehl aus evtl. beim Trennen beendet).
+  **Jean (14.12.2026): beim SLM selbständig auch größere neue Wege gehen** – auswerten, entscheiden, umsetzen,
+  nächsten Lauf starten, Entscheidung in `SLM-STEUERUNG.md` festhalten, kurz berichten. Ausnahme: Änderungen an
+  SAM in dieser App (`sam.html`, `sam-geraete.html`) weiter nur nach Freigabe. Geänderten Code auf den Mac bringen
+  nur mit Jeans Freigabe der Fassung (Sicherheitsregel). Erinnerungen in eine an den Mac gebundene Sitzung lassen
+  sich von dort nicht stellen.
 - **Vor jedem Push testen** (siehe unten). Wo es etwas zu sehen gibt, Bilder mit
   `SendUserFile` schicken. Ehrlich sagen, was sich hier nicht prüfen lässt
   (echtes iOS-Verhalten, Tastatur, Kamera, Fingergefühl).
