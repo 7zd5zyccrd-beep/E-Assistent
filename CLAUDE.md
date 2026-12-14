@@ -30,6 +30,13 @@ GitHub Pages aus `main` ausgeliefert. Nutzer ist Jean, Elektriker, kein Entwickl
   `BUILD` trägt das Datum, und oben im Kopfkommentar unter `ÄNDERUNGEN` einen
   Eintrag im Stil der bisherigen schreiben (Datum, was und warum, aus Sicht der
   Bedienung; dort ohne Umlaute: ae, oe, ue).
+- **Kurze Sitzungen (Jean, 14.12.2026):** lange Chats verbrauchen viel Zeitguthaben. Nach einer
+  abgeschlossenen größeren Aufgabe (spätestens nach einigen Tagen) Übergabe in diese Datei bzw. ins
+  SLM-Protokoll schreiben, selbst eine neue Sitzung mit kurzem Auftrag anlegen und im alten Chat als
+  letzte Nachricht „Dieser Chat endet hier – weiter in ‚…‘“ vermerken. Alte Chats stehen lassen,
+  archivieren nur auf Jeans Wort. Höchstens ein Helfer gleichzeitig, keine stündlichen Prüfungen.
+- **Lesemodell (SLM) für SAM:** Stand und Geschichte in `sam-werkstatt`, Zweig `claude/zuschnitt-probe`,
+  `docs/umbau/SLM-STEUERUNG.md`. Seit 14.12.2026 pausiert; Training künftig auf Jeans Mac (Zweig `claude/slm-mac`).
 - **Vor jedem Push testen** (siehe unten). Wo es etwas zu sehen gibt, Bilder mit
   `SendUserFile` schicken. Ehrlich sagen, was sich hier nicht prüfen lässt
   (echtes iOS-Verhalten, Tastatur, Kamera, Fingergefühl).
