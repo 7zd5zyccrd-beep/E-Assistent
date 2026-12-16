@@ -4352,7 +4352,7 @@ function nameGross(s){
           <div class="warn gelb" id="samKleinSam" hidden style="margin:8px 0"><strong>Beschreibung zu klein im Bild</strong>
             Das Ergebnis ist unsicher. Näher heran und mit „Neu aufnehmen“ noch einmal fotografieren.</div>
           <button class="btn" id="samB_beschreibung" type="button">Foto aufnehmen</button>
-          <button class="btn ghost" id="samM_beschreibung" type="button" hidden>Aus Fotos</button>
+          <button class="btn ghost" id="samM_beschreibung" type="button">Aus Fotos oder Dateien</button>
           <button class="btn ghost" id="samNeuLesen" type="button" hidden>Neu lesen</button></div>
       </div>
       <div class="card sam-schritt" id="samS_verteiler">
@@ -4361,11 +4361,11 @@ function nameGross(s){
           <div class="muted small">Alle Geräte mit ihren Aufdrucken.</div>
           <div class="sam-lesung" id="samGeraeteStand" hidden></div>
           <button class="btn" id="samB_verteiler" type="button">Foto aufnehmen</button>
-          <button class="btn ghost" id="samM_verteiler" type="button" hidden>Aus Fotos</button></div>
+          <button class="btn ghost" id="samM_verteiler" type="button">Aus Fotos oder Dateien</button></div>
       </div>
       <input type="file" id="samFile" accept="image/*" capture="environment" hidden>
       <!-- v1.138: ohne capture – iOS bietet die Fotomediathek an (SAM-Test) -->
-      <input type="file" id="samMediathek" accept="image/*" hidden>
+      <input type="file" id="samMediathek" accept="image/*" multiple hidden>
       <p class="muted small">SAM liest die Beschreibung, während du den Verteiler fotografierst.
         Danach prüfst du die erkannten Einträge und übernimmst sie als Stromkreise.</p>
       <button class="btn ghost" id="samOhne" type="button" hidden>Ohne SAM zum Verteiler</button>
@@ -12269,21 +12269,69 @@ function samNaechstZeigen(an){
 $('#snFoto').onclick = () => { samNaechstZeigen(false); samFoto('verteiler', !!CFG.samTest); };
 $('#snSpaeter').onclick = () => samNaechstZeigen(false);
 $('#samFile').onchange = $('#samMediathek').onchange = async e => {
-  const ausMediathek = e.target.id === 'samMediathek';   // v1.138: nicht in den Trainingsordner
-  const datei = e.target.files && e.target.files[0];
+  const ausMediathek = e.target.id === 'samMediathek';
+  const dateien = [...(e.target.files || [])].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif)$/i.test(f.name));
   e.target.value = '';
   const art = samArt; samArt = null;
-  if(!datei || !PROJ || !art) return;
+  if(!dateien.length || !PROJ) return;
+  if(ausMediathek){ samFotosEinfuegen(dateien, art); return; }   // v1.321
+  if(!art) return;
   const weiter = art === 'beschreibung' && !(PROJ.sam || {}).verteiler && current === 'sam';
   if(weiter) samNaechstZeigen(true);
-  samFotoVerarbeiten(datei, art, ausMediathek);
+  samFotoVerarbeiten(dateien[0], art, ausMediathek);
 };
+/* v1.321 (Jean 16.12.2026: Fotos der Kollegen kommen per Messenger): ein Foto geht in den gewählten Schritt (sonst in
+   den nächsten offenen), zwei auf einmal werden zugeordnet – Vorschau beider, ein Tipp auf „Tauschen“ dreht sie um. */
+function samFotosEinfuegen(dateien, art){
+  if(!PROJ) return;
+  const sam = PROJ.sam || {};
+  if(dateien.length === 1){
+    const ziel = art || SAM_ARTEN.find(a => !sam[a]) || 'beschreibung';
+    samFotoVerarbeiten(dateien[0], ziel, true);
+    return;
+  }
+  let paar = dateien.slice(0, 2);
+  if(dateien.length > 2) toast('Nur die ersten zwei Fotos werden genommen', 'fehler');
+  const urls = paar.map(f => URL.createObjectURL(f));
+  const malen = () => {
+    $('#modalBody').innerHTML = `<div class="sam-zuordnen">${['Beschreibung', 'Verteiler'].map((t, i) =>
+      `<figure><img src="${urls[i]}" alt=""><figcaption>${i + 1}. ${t}</figcaption></figure>`).join('')}</div>
+      <button class="btn ghost" id="samTauschen" type="button">Tauschen</button>`;
+    $('#samTauschen').onclick = () => { paar.reverse(); urls.reverse(); malen(); };
+  };
+  resetModal(false);
+  $('#modalTitle').textContent = 'Welches Foto ist was?';
+  malen();
+  $('#modalOk').textContent = 'Lesen';
+  $('#modalBack').textContent = 'Abbrechen';
+  pendingAck = () => {
+    setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 2000);
+    samFotoVerarbeiten(paar[0], 'beschreibung', true).then(() => samFotoVerarbeiten(paar[1], 'verteiler', true));
+  };
+  $('#modal').hidden = false;
+}
+/* iPad: Fotos aus einer anderen App (Messenger, Dateien) auf die SAM-Ansicht ziehen */
+(function(){
+  const v = $('#view-sam');
+  if(!v) return;
+  const hatDateien = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  v.addEventListener('dragover', e => { if(!hatDateien(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; v.classList.add('sam-ziehen'); });
+  v.addEventListener('dragleave', e => { if(e.target === v) v.classList.remove('sam-ziehen'); });
+  v.addEventListener('drop', e => {
+    v.classList.remove('sam-ziehen');
+    if(!hatDateien(e)) return;
+    e.preventDefault();
+    const dateien = [...e.dataTransfer.files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif)$/i.test(f.name));
+    if(!dateien.length){ toast('Nur Fotos lassen sich hier einfügen', 'fehler'); return; }
+    samFotosEinfuegen(dateien, null);
+  });
+})();
 /* v1.143: gemeinsamer Weg für Kamera der App, iOS-Kamera und Fotos */
 async function samFotoVerarbeiten(datei, art, ausMediathek){
   /* Zuerst in den Trainingsordner: der ist das Einzige, was bei einem vollen
      Projektspeicher nicht verloren gehen soll. */
-  const tidP = ausMediathek ? null : trainingAblegen(datei, art);
-  if(ausMediathek) delete PROJ[art === 'beschreibung' ? 'samTid' : 'samGeraeteTid'];   // kein alter Eintrag nachtragen
+  /* v1.321: auch Fotos aus der Mediathek – hinaus geht ohnehin erst, was zu einer abgeschlossenen Prüfung gehört */
+  const tidP = PROJ.probe ? null : trainingAblegen(datei, art);
   const eintrag = await fotoAblegen(datei);
   if(!eintrag){ samNaechstZeigen(false); return; }
   PROJ.sam = PROJ.sam || {};
@@ -12311,9 +12359,11 @@ function renderSam(){
     $('#samS_' + art).classList.toggle('dran', art === dran);
     $('#samB_' + art).textContent = fid ? 'Neu aufnehmen' : 'Foto aufnehmen';
     $('#samB_' + art).className = 'btn' + (art === dran ? ' primary' : ' ghost');
-    $('#samM_' + art).hidden = !CFG.samTest;          // v1.138
-    $('#samKopfText').textContent = 'Zwei Fotos: erst die Beschreibung, dann der Verteiler. ' + (CFG.samTest
-      ? 'Aufnahmen gehen in den Trainingsordner von SAM, Bilder aus den Fotos nicht.' : 'Beide gehen zusätzlich in den Trainingsordner von SAM.');
+    /* v1.321 (Jean: Fotos der Kollegen aus dem Messenger): „Aus Fotos oder Dateien“ immer; beide Fotos auf einmal
+       oder auf dem iPad hineinziehen. Der Trainingsordner bekommt sie erst mit dem Abschluss der Prüfung. */
+    $('#samM_' + art).hidden = false;
+    $('#samKopfText').textContent = 'Zwei Fotos: erst die Beschreibung, dann der Verteiler – aufnehmen, aus Fotos oder Dateien wählen (auch beide auf einmal) oder auf dem iPad hineinziehen. '
+      + 'Mit dem Abschluss der Prüfung gehen sie samt Ergebnis in den Trainingsordner von SAM.';
     const feld = $('#samV_' + art);
     /* v1.115: dasselbe Bild nicht bei jeder Zwischenmeldung neu laden */
     if(fid && feld.dataset.fid === fid && feld.querySelector('img')) return;
@@ -12386,17 +12436,56 @@ let TRAINING = Store.get('samTraining', []);
 if(!Array.isArray(TRAINING)) TRAINING = [];
 const trainingSichern = () => Store.set('samTraining', TRAINING);
 let trainingFehler = '';
+/* v1.321 (Jean 16.12.2026: nur echte, abgeschlossene Wiederholungsprüfungen, kein Schritt von Hand): ein neues Foto
+   wartet auf dem Gerät (wartet), bis seine Prüfung ausgegeben und abgelegt wird (trainingAbschluss). Erst dann geht es
+   samt Lesung, Übernahme und Endstand hinaus. Kennung aus dem Bildinhalt: dasselbe Foto in mehreren Projekten
+   (Probe, zweiter Versuch) ist ein Eintrag – er gehört dem Projekt, in dem es zuletzt verwendet wurde. */
+async function trainingKennung(datei){
+  try {
+    const h = await crypto.subtle.digest('SHA-256', await datei.arrayBuffer());
+    return 'H' + [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch(e){ return neueKennung('T'); }
+}
 async function trainingAblegen(datei, art){
-  const tid = neueKennung('T');
+  const tid = await trainingKennung(datei);
+  const da = TRAINING.find(x => x.tid === tid);
+  const angaben = {art, pid: PROJ ? PROJ.id : null,
+    adresse: PROJ ? (PROJ.address || '').split('\n')[0] : '', wohnung: PROJ ? PROJ.flat || '' : '',
+    konto: FB.konto || '', pruefer: PROJ ? PROJ.tester || '' : ''};
+  if(da){ Object.assign(da, angaben); trainingSichern(); return tid; }
   try { await Bilder.legen(TRAIN_BILD(tid), datei); }
   catch(e){ return null; }                       // der Projektweg meldet den vollen Speicher
-  TRAINING.push({tid, art, zeit: Date.now(), pid: PROJ ? PROJ.id : null,
-    adresse: PROJ ? (PROJ.address || '').split('\n')[0] : '', wohnung: PROJ ? PROJ.flat || '' : '',
-    konto: FB.konto || '', pruefer: PROJ ? PROJ.tester || '' : '',
-    typ: datei.type || 'image/jpeg', groesse: datei.size, hoch: false});
+  TRAINING.push(Object.assign({tid, zeit: Date.now()}, angaben,
+    {typ: datei.type || 'image/jpeg', groesse: datei.size, hoch: false, wartet: true}));
+  trainingSichern();
+  return tid;
+}
+/* Endstand der Stromkreise bei Abschluss – zusammen mit Lesung und Übernahme die Musterlösung der Werkstatt */
+function trainingEnde(P){
+  return (P.items || []).filter(c => c && c.kind === 'circuit').map(c => ({nr: circuitLabel(c), bez: c.name || '', ort: c.room || '',
+    geraet: c.device || '', sich: c.breaker || '', nenn: c.rated || '', special: c.special || '', te: c.te || '', deckt: c.covers || ''}));
+}
+function trainingAbschluss(P){
+  if(!P || P.probe || (P.mode && P.mode !== 'wdh')) return;
+  const ts = TRAINING.filter(t => t.pid === P.id && !t.verloren);
+  if(!ts.length) return;
+  const ende = trainingEnde(P), notiz = (samNotiz() || {})[P.id] || null, jetzt = Date.now();
+  ts.forEach(t => {
+    t.wartet = false; t.abgeschlossen = jetzt; t.ende = ende; t.notiz = notiz;
+    t.adresse = (P.address || '').split('\n')[0]; t.wohnung = P.flat || ''; t.pruefer = P.tester || t.pruefer || '';
+    if(t.hoch) t.nachtrag = true;                // nachgebessert und neu ausgegeben: Angaben ersetzen
+  });
   trainingSichern();
   trainingHoch();
-  return tid;
+}
+/* Wartende Fotos ohne Projekt (gelöscht, nie abgeschlossen) räumen sich nach 60 Tagen selbst weg */
+function trainingAufraeumen(){
+  const offen = new Set((PROJECTS || []).map(p => p.id)), grenze = Date.now() - 60 * 864e5;
+  const weg = TRAINING.filter(t => t.wartet && !t.hoch && (t.zeit || 0) < grenze && !offen.has(t.pid));
+  if(!weg.length) return;
+  weg.forEach(t => Bilder.weg(TRAIN_BILD(t.tid)).catch(() => {}));
+  TRAINING = TRAINING.filter(t => !weg.includes(t));
+  trainingSichern();
 }
 /* Zum Foto der Beschreibung gehören, was SAM gelesen hat (lesung) und was der
    Prüfer daraus übernommen hat (uebernommen) – zusammen eine Musterlösung für
@@ -12423,17 +12512,17 @@ async function trainingHoch(){
   if(trainingLaeuft || !fbEin) return;
   trainingLaeuft = true;
   try {
-    for(const t of TRAINING.filter(x => x.hoch && x.nachtrag && !x.verloren)){
-      const info = Object.assign({}, t); delete info.hoch; delete info.tid; delete info.nachtrag;
+    for(const t of TRAINING.filter(x => x.hoch && x.nachtrag && !x.verloren && !x.wartet)){
+      const info = Object.assign({}, t); delete info.hoch; delete info.tid; delete info.nachtrag; delete info.wartet;
       if(!await mitFrist(Promise.resolve(FB.fn.set(FB.fn.ref(FB.db, 'training/info/' + t.tid), info)), Q_FRIST)) break;
       delete t.nachtrag; trainingSichern();
     }
-    for(const t of TRAINING.filter(x => !x.hoch)){
+    for(const t of TRAINING.filter(x => !x.hoch && !x.wartet)){   // v1.321: nur, was zu einer abgeschlossenen Prüfung gehört
       let blob = null;
       try { blob = await Bilder.lesen(TRAIN_BILD(t.tid)); } catch(e){}
       if(!blob){ t.hoch = true; t.verloren = true; trainingSichern(); continue; }
       const txt = await blobDataUrl(blob);
-      const info = Object.assign({}, t); delete info.hoch; delete info.tid; delete info.nachtrag;
+      const info = Object.assign({}, t); delete info.hoch; delete info.tid; delete info.nachtrag; delete info.wartet;
       const p = Promise.all([
         FB.fn.set(FB.fn.ref(FB.db, 'training/bild/' + t.tid), txt),
         FB.fn.set(FB.fn.ref(FB.db, 'training/info/' + t.tid), info)
@@ -12454,10 +12543,12 @@ async function trainingHoch(){
 }
 function samTrainStatus(){
   const el = $('#samTrainStatus'); if(!el) return;
-  const offen = TRAINING.filter(x => !x.hoch).length;
-  const oben  = TRAINING.length - offen;
+  const warten = TRAINING.filter(x => !x.hoch && x.wartet).length;
+  const offen = TRAINING.filter(x => !x.hoch && !x.wartet).length;
+  const oben  = TRAINING.length - offen - warten;
   el.textContent = !TRAINING.length ? 'Trainingsordner: von diesem Gerät noch keine Fotos.'
-    : `Trainingsordner: ${oben} von diesem Gerät übertragen` + (offen ? `, ${offen} warten` : '') + '.'
+    : `Trainingsordner: ${oben} von diesem Gerät übertragen` + (offen ? `, ${offen} warten auf Verbindung` : '')
+    + (warten ? `, ${warten} warten auf den Abschluss ihrer Prüfung` : '') + '.'
     + (offen && trainingFehler ? ` Letzter Versuch: ${trainingFehler}.` : '');
 }
 
@@ -15434,6 +15525,7 @@ function ablageKuerzen(){
 
 function archiveNow(){
   PROJ.finishedAt = PROJ.finishedAt || Date.now();
+  try { trainingAbschluss(PROJ); } catch(e){}   // v1.321: SAM-Fotos samt Ergebnis in den Trainingsordner
   const eintrag = {
     ablage: 1,
     id: PROJ.id,
