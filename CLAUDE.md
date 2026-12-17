@@ -774,6 +774,15 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
 
 ## Offen – von Jean noch am Gerät zu prüfen (Stand v1.319, 04.12.2026)
 
+- **Messhilfe Bewegung (v1.323, vorläufig – wieder entfernen):** Jean (17.12.2026): Bewegungen wirken durch die
+  ganze App „hier und da hakelig“, ohne bestimmte Stelle. `BPROT` (am `touchstart`-Hörer) hält je Berührung fest:
+  Ansicht von/nach, `rechnet` (Klick-Verarbeitung), erstes Bild nach dem Klick, Bildtakt, Lücken (> 1,8 × Takt),
+  gestartete Bewegungen (`getAnimations`, Start relativ zur Berührung), Sprünge der Rolllage; `#btnBewProt` unter
+  Einstellungen › Konto kopiert. Am Rechner (CPU ÷ 4) keine Lücken außer dem ersten Bild. Verdachte aus der
+  Durchsicht: Kopfleiste springt sofort, Inhalt gleitet 320 ms, Strich 200 ms; ~10 Kurven/Dauern 120–520 ms;
+  Erfassen ↔ Messen ohne Übergang (`go('board')` von `board`); `:active` per `filter` (Safari rechnet das ohne
+  Grafik) klingt 120 ms nach, während die Seite schon gleitet. Jean: Zeilen werden beim Rollen nicht dunkel.
+
 - **v1.317–v1.319 Raster:** von Jean am iPhone bestätigt (04.12.2026): „keine Mängel, lief alles flüssig“.
 
 - **v1.304–v1.307:** Designprüfung, Ziehen (ganz ausweichen, freie TE weich, Lineal, Halten 180 ms / langes
