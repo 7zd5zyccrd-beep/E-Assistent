@@ -788,6 +788,10 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   `leistenPlatz`, 3× je `go`); Versuch: messen-dann-schreiben + nur in `syncSplit` → 111 → 80 Layouts, aber **keine**
   messbare Zeitersparnis (die verbleibende Messung ist das Layout, das ohnehin anfällt) – verworfen, nicht wiederholen.
   Mit der Zahl der Kreise wächst nur `abgangSpielen` (Umhängen in `.abgang-innen`: 5 Kreise ~10 ms, 80 Kreise ~54 ms).
+  Jean: SAM scheidet aus (zuletzt bei Neuinstallationen, dort lädt SAM nie). Neuinstallation mit 40 Kreisen in Reihen
+  (455 Elemente in der Liste) gemessen: etwas langsamer als Wiederholung, gleiche Größenordnung. Verdacht nun: iOS
+  räumt im Hintergrund auf (Kacheln, JIT), erste Tipps nach dem Öffnen langsam. v1.324: Protokoll mit Zeilen
+  „App gestartet“/„in den Hintergrund“/„zurück nach n s“, Vorgänge mit Uhrzeit und „s nach Öffnen“.
 
 - **v1.317–v1.319 Raster:** von Jean am iPhone bestätigt (04.12.2026): „keine Mängel, lief alles flüssig“.
 

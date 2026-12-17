@@ -10,6 +10,9 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.324 17.12.2026 Messhilfe Bewegung (Jean: liegt es daran, dass iOS die App im Hintergrund drosselt?): das
+                    Protokoll vermerkt jetzt Start, Weggehen und Zurueckkommen der App, jeder Vorgang traegt die
+                    Uhrzeit und die Zeit seit dem letzten Oeffnen. Wird mit der Messhilfe wieder entfernt.
   v1.323 17.12.2026 Messhilfe Bewegung (vorlaeufig, Jean: Bewegungen wirken durch die ganze App hier und da
                     hakelig): die App merkt sich still je Beruehrung, wie lange sie nach dem Tipp rechnet, wann
                     das erste Bild kommt, ob Bilder ausfallen und welche Bewegungen wann anfangen. Einstellungen ›
@@ -5087,7 +5090,7 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.323';                    // siehe Änderungsliste im Dateikopf
+const VERSION      = 'v1.324';                    // siehe Änderungsliste im Dateikopf
 const BUILD        = VERSION + ' · 17.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
@@ -17444,6 +17447,17 @@ const BPROT = [];
 (function(){
   const jetzt = () => performance.now();
   let v = null, laeuft = false, bis = 0;
+  /* v1.324 (Jean: liegt es daran, dass iOS die App im Hintergrund drosselt?): Start, Weggehen und
+     Zurückkommen stehen als eigene Zeilen im Protokoll, jeder Vorgang trägt Uhrzeit und die Zeit seit
+     dem letzten Öffnen – so zeigt sich, ob die hakeligen Stellen kurz nach dem Wiederöffnen liegen. */
+  const uhr = () => new Date().toLocaleTimeString('de-DE');
+  let offenSeit = jetzt(), wegSeit = null;
+  BPROT.push(`--- ${uhr()} App gestartet${performance.getEntriesByType && (performance.getEntriesByType('navigation')[0] || {}).type === 'reload' ? ' (neu geladen)' : ''} ---`);
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'hidden'){ if(v) abschliessen(); wegSeit = jetzt(); BPROT.push(`--- ${uhr()} in den Hintergrund ---`); }
+    else { offenSeit = jetzt(); BPROT.push(`--- ${uhr()} zurück${wegSeit != null ? ` nach ${Math.round((offenSeit - wegSeit) / 1000)} s im Hintergrund` : ''} ---`); wegSeit = null; }
+  });
+  window.addEventListener('pageshow', e => { if(e.persisted) BPROT.push(`--- ${uhr()} aus dem Zwischenspeicher wiederhergestellt ---`); });
   const kurz = el => {
     if(!el || !el.closest) return '-';
     const k = el.closest('[id],[data-idx],[data-b],[data-ord],[data-chk],.sug,.btn,.list-item,button');
@@ -17486,7 +17500,7 @@ const BPROT = [];
     const erstes = v.tc != null ? b.find(t => t > v.tc) : null;
     const art = v.tc != null ? 'Tipp' : v.abbruch ? 'Rollen' : 'Berührung';
     BPROT.push([
-      `${(v.t0 / 1000).toFixed(1)}s ${art} ${v.ziel} [${v.von}${v.nach && v.nach !== v.von ? '→' + v.nach : ''}]`,
+      `${v.uhr} (${((v.t0 - offenSeit) / 1000).toFixed(1)} s nach Öffnen) ${art} ${v.ziel} [${v.von}${v.nach && v.nach !== v.von ? '→' + v.nach : ''}]`,
       v.los != null ? `los ${Math.round(v.los)}` : '',
       v.tc != null ? `klick ${Math.round(v.tc - v.t0)}` : '',
       v.rechnen != null ? `rechnet ${Math.round(v.rechnen)}` : '',
@@ -17502,7 +17516,7 @@ const BPROT = [];
   const weiter = ms => { bis = Math.max(bis, jetzt() + ms); if(!laeuft && v){ laeuft = true; requestAnimationFrame(bild); } };
   document.addEventListener('pointerdown', e => {
     if(v) abschliessen();
-    v = {t0:jetzt(), ziel:kurz(e.target), von:current, nach:null, bilder:[], anims:new Map(), alt:new Set(alleAnims()),
+    v = {t0:jetzt(), uhr:uhr(), ziel:kurz(e.target), von:current, nach:null, bilder:[], anims:new Map(), alt:new Set(alleAnims()),
          spruenge:[], sc:null, finger:true, los:null, tc:null, rechnen:null, abbruch:false};
     weiter(1000);
   }, {capture:true, passive:true});
@@ -17516,7 +17530,7 @@ const BPROT = [];
 $('#btnBewProt').onclick = () => {                  // v1.323, vorläufig
   const mq = q => matchMedia(q).matches;
   const kopf = `${BUILD} · ${navigator.userAgent}\nBildschirm ${screen.width}×${screen.height} @${devicePixelRatio}`
-    + ` · Bewegung reduzieren ${mq('(prefers-reduced-motion: reduce)') ? 'an' : 'aus'} · ${BPROT.length} Vorgänge`
+    + ` · Bewegung reduzieren ${mq('(prefers-reduced-motion: reduce)') ? 'an' : 'aus'} · Speicher ${navigator.deviceMemory || '?'} · ${BPROT.length} Vorgänge`
     + `\n(Zeiten in ms ab Berührung; los = Finger weg, klick = Tipp erkannt, rechnet = Arbeit der App, Takt = übliche`
     + ` Bildzeit, Lücken = Zeitpunkt+Dauer ausgefallener Bilder, Bewegungen = Name@Element ab Start)`;
   const text = kopf + '\n' + BPROT.join('\n');
