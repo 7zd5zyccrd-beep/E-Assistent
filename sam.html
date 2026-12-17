@@ -1,7 +1,24 @@
 <!DOCTYPE html>
 <!--
   PaddleOCR-Test · Verteilerbeschreibung
-  v0.61 · 16.10.2026
+  v0.62 · 16.12.2026
+
+  v0.62: SLM-Kette (Jean 16.12.2026: „die ganze Kette einbauen“). Statt der
+  Mehrfachlesung liest SAM das Foto in vier Lesarten mit gemeinsamer
+  Tabellensuche (a: tiny; z: a weiter mit Zellen; b: Kacheln, nur bei zu
+  wenig Wörtern; small: großes Modell auf demselben Ausschnitt), dazu eine
+  eigene Lesung des ganzen Fotos, und wertet alles mit dem Lesemodell der
+  Werkstatt (SLM o1s6-gm, nur an künstlichen Blättern geübt) samt Nachsuche,
+  Zweitmeinung, Endstufe, Mehrheit und Markierung aus. Gemessen an denselben
+  Fotos wie v0.61: neue Blätter 45 statt 23 von 50 Zeilen, Abwandlungen 84
+  statt 69 %. Dazu im Zuschnitt: „1E-Herd“ wird geteilt, ohne
+  Geräteaufdrucke wird bis zur halben Bildfläche zugeschnitten, die Spalte
+  neben dem Rahmen (Absicherung) kommt mit. Alles auf dem Gerät.
+  Nach dem ersten Prüfstand (mehr stille Fehler als v0.61, alle Lesungen
+  einig falsch) vier allgemeine Regeln in der Endstufe: Kürzel aus zwei
+  Großbuchstaben bleiben („Licht DA“), verlorene Umlaute aus dem Wortkatalog
+  („Wohnräume“), links/rechts/oben/unten klein, fehlende Absicherung wird
+  markiert, wenn die Spalte sonst meist gefüllt ist.
 
   v0.61: Bildstreifen je Zeile (Umbau Etappe 4b, Jean 16.10.2026). In der
   Einbettung trägt jede Zeile „bild“ – den Ausschnitt aus dem Foto, aus dem sie
@@ -950,7 +967,7 @@ pre.abgleich.gut{background:#EAF5DC;border-color:#8FBE36}
 
   <header>
     <h1>PaddleOCR-Test · Verteilerbeschreibung</h1>
-    <span class="ver">v0.61 · 16.10.2026</span>
+    <span class="ver">v0.62 · 16.12.2026</span>
   </header>
 
   <div class="karte">
@@ -1018,6 +1035,7 @@ pre.abgleich.gut{background:#EAF5DC;border-color:#8FBE36}
       <div class="schalter"><input type="checkbox" id="optZellen" checked><label for="optZellen">Jede beschriebene Zelle einzeln lesen</label></div>
       <div class="schalter"><input type="checkbox" id="optNachlese" checked><label for="optNachlese">Zweifelhafte Zellen einzeln nachlesen</label></div>
       <div class="schalter"><input type="checkbox" id="optMehrfach" checked><label for="optMehrfach">Bei Zweifel dreimal lesen und abstimmen</label></div>
+      <div class="schalter"><input type="checkbox" id="optKette" checked><label for="optKette">SLM-Kette (v0.62; ersetzt die Mehrfachlesung, in der App immer an)</label></div>
     </div>
     <p class="hinweis" id="fotoinfo">Am besten dasselbe Blatt wie bisher, damit wir vergleichen können.</p>
   </div>
@@ -1101,6 +1119,1457 @@ pre.abgleich.gut{background:#EAF5DC;border-color:#8FBE36}
 
 </div>
 
+<!-- SLM-KETTE-ANFANG -->
+<script>/* slm.js */
+/* SLM im Browser (04.12.2026) – Gegenstück zu werkzeuge/slm/{beschriften,modell,vorhersagen}.py.
+   Eigenständig, ohne Build: als <script src> (legt window.SLM an) oder in Node per
+   require/import (module.exports). Das Modell rechnet onnxruntime-web (wie Paddle in SAM);
+   `ort` wird übergeben, slm.js lädt nichts selbst.
+
+   Zeichen für Zeichen wie Python – darauf kommt es an, sonst sieht das Modell im Browser
+   andere Eingaben als beim Üben:
+   - Texte zählen in Codepunkten (Python len/Index), nicht in UTF-16-Einheiten.
+   - \d und \s wie Python (Unicode-Ziffern, Python-Leerraum), nicht wie JavaScript.
+   - merkmale rechnet in float32 wie numpy (Math.fround nach jedem Schritt).
+   - zeilen_decodieren: round() rundet wie Python auf gerade (1,5 → 2, 2,5 → 2), np.mean
+     summiert paarweise wie numpy – sonst kippt bei gleichen Höhen die Reihenfolge.
+   Geprüft mit werkzeuge/slm/browser-pruefen.mjs gegen werkzeuge/slm/browser_ref.py.
+
+   Gebrauch:
+     const slm = await SLM.laden(ort, 'slm.onnx');           // Sitzung, einmal
+     const roh = SLM.ernteZuRoh(letzteErnte);               // SAMs Ernte → {w,h,winkel,woerter}
+     const {zeilen} = await slm.deuten(roh);                // [{nr, bez, ort, sich}] */
+(function (wurzel) {
+  'use strict';
+
+  const SPALTEN = ['andere', 'nr', 'bez', 'ort', 'sich'];
+  const ZEICHEN = Array.from(" abcdefghijklmnopqrstuvwxyzäöüßABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789.,;:-–—/()+&|!?'\"%*#=_[]{}<>°²³@€");
+  const ZI = new Map(ZEICHEN.map((c, i) => [c, i + 2]));   // 0 = Füllung, 1 = unbekannt
+  const MAXZ = 24;
+
+  /* Python-Leerraum (str.isspace, re \s) – JavaScripts \s kennt \x1c–\x1f und \x85 nicht, dafür ﻿ */
+  const WS = '[\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+  const istLeer = c => new RegExp('^' + WS + '$', 'u').test(c);
+  const ZAHLBEREICH = new RegExp('\\p{Nd}{1,3}' + WS + '*[-–—/]' + WS + '*\\p{Nd}{1,3}', 'gu');
+  /* Python: "." ohne \n, "$" auch vor einem letzten \n – Teilwörter enthalten keins */
+  const KLEBT = /^(\p{Nd}{1,3}(?:[-–/]\p{Nd}{1,3})?)([|\]!]?)([A-Za-zÄÖÜäöüß]{2}[^\n]*)$/u;
+
+  /* UTF-16-Stelle → Codepunkt-Stelle */
+  function cpIndex(s, u) { let n = 0; for (let i = 0; i < u; i++) { const c = s.charCodeAt(i); if (c < 0xd800 || c > 0xdbff || i + 1 >= u) n++; else { n++; i++; } } return n; }
+
+  /* beschriften.tokens: Teilwörter mit Zeichenbereich (Codepunkte) */
+  function tokens(text) {
+    const cp = Array.from(text), n = cp.length;
+    const schutz = [];
+    ZAHLBEREICH.lastIndex = 0;
+    for (let m; (m = ZAHLBEREICH.exec(text));) {
+      schutz.push([cpIndex(text, m.index), cpIndex(text, m.index + m[0].length)]);
+      if (m[0].length === 0) ZAHLBEREICH.lastIndex++;
+    }
+    const geschuetzt = j => schutz.some(([a, b]) => a <= j && j < b);
+    const teile = [];
+    let i = 0;
+    while (i < n) {
+      if (istLeer(cp[i])) { i++; continue; }
+      let j = i;
+      while (j < n && (!istLeer(cp[j]) || geschuetzt(j))) j++;
+      teile.push([i, j]);
+      i = j;
+    }
+    const aus = [];
+    for (const [a, b] of teile) {
+      const m = KLEBT.exec(cp.slice(a, b).join(''));
+      const g1 = m ? Array.from(m[1]).length : 0;
+      if (m && g1 <= 5) {
+        const k = a + g1;
+        aus.push([a, k]);
+        aus.push([k + Array.from(m[2]).length, b]);
+      } else aus.push([a, b]);
+    }
+    return aus.filter(([a, b]) => b > a).map(([a, b]) => [cp.slice(a, b).join(''), a, b]);
+  }
+
+  /* beschriften.teilwoerter: Teilwörter ohne Beschriftung, Lage anteilig aus dem Wortkasten */
+  function teilwoerter(roh) {
+    const aus = [];
+    roh.woerter.forEach((w, wi) => {
+      const t = w.t, L = Math.max(Array.from(t).length, 1);
+      for (const [tt, a, b] of tokens(t))
+        aus.push({ t: tt, c: w.c, x: w.x + w.b * a / L, y: w.y, b: w.b * (b - a) / L, h: w.h, wort: wi,
+          sz: (w.z === undefined || w.z === null) ? -1 : w.z, ss: (w.s === undefined || w.s === null) ? -1 : w.s });
+    });
+    return aus;
+  }
+
+  /* modell.zeichen_ids */
+  function zeichenIds(t) {
+    const ids = Array.from(t).slice(0, MAXZ).map(c => ZI.has(c) ? ZI.get(c) : 1);
+    while (ids.length < MAXZ) ids.push(0);
+    return ids;
+  }
+
+  /* numpy-Median einer float32-Reihe (Mitte zweier Werte in float32) */
+  const f = Math.fround;
+  function median32(a) {
+    const s = Float32Array.from(a).sort(), n = s.length;
+    return n % 2 ? s[n >> 1] : f(f(s[n / 2 - 1] + s[n / 2]) / 2);
+  }
+
+  /* modell.merkmale: Lage je Teilwort, float32 wie numpy. Liefert {f: Float32Array N×7, p: N×4} */
+  function merkmale(tok) {
+    const n = tok.length;
+    const xs = Float32Array.from(tok, t => t.x), ys = Float32Array.from(tok, t => t.y);
+    const bs = Float32Array.from(tok, t => t.b), hs = Float32Array.from(tok, t => t.h);
+    const hm = n ? median32(hs) : 20.0;
+    let x0 = 0, x1 = 1, y0 = 0, y1 = 1;
+    if (n) {
+      x0 = Infinity; x1 = -Infinity; y0 = Infinity; y1 = -Infinity;
+      for (let i = 0; i < n; i++) {
+        x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, f(xs[i] + bs[i]));
+        y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, f(ys[i] + hs[i]));
+      }
+    }
+    const dx = Math.max(f(x1 - x0), 1), dy = Math.max(f(y1 - y0), 1);
+    const F = new Float32Array(n * 11), P = new Float32Array(n * 6);   /* (16.12.2026) dazu SAMs Streifen ss und Zeile sz wie modell.merkmale */
+    for (let i = 0; i < n; i++) {
+      const x = xs[i], y = ys[i], b = bs[i], h = hs[i];
+      const o = i * 11, q = i * 6, sz = tok[i].sz === undefined ? -1 : tok[i].sz, ss = tok[i].ss === undefined ? -1 : tok[i].ss;
+      F[o] = f(f(x - x0) / dx);
+      F[o + 1] = f(f(f(x + b) - x0) / dx);
+      F[o + 2] = f(f(f(y + f(h / 2)) - y0) / dy);
+      F[o + 3] = f(f(b / hm) / 10);
+      F[o + 4] = f(h / hm);
+      F[o + 5] = f(tok[i].c);
+      F[o + 6] = f(f(Array.from(tok[i].t).length) / 10);
+      F[o + 7] = ss === 0 ? 1 : 0; F[o + 8] = ss === 1 ? 1 : 0; F[o + 9] = ss === 2 ? 1 : 0; F[o + 10] = sz >= 0 ? 1 : 0;
+      P[q] = f(f(x + f(b / 2)) / hm);
+      P[q + 1] = f(f(y + f(h / 2)) / hm);
+      P[q + 2] = f(x / hm);
+      P[q + 3] = f(f(x + b) / hm);
+      P[q + 4] = Math.max(sz, 0); P[q + 5] = sz >= 0 ? 1 : 0;
+    }
+    return { f: F, p: P };
+  }
+
+  /* Python round(): halbe Werte zur geraden Zahl */
+  function rundePy(v) {
+    const g = Math.floor(v), d = v - g;
+    if (d > 0.5) return g + 1;
+    if (d < 0.5) return g;
+    return g % 2 === 0 ? g : g + 1;
+  }
+  /* numpy-Summe (paarweise, Blöcke zu 8 bzw. 128) und Mittel/Median in float64 */
+  function summeNp(a, s, n) {
+    if (n < 8) { let r = -0.0; for (let i = 0; i < n; i++) r += a[s + i]; return r; }
+    if (n <= 128) {
+      const r = a.slice(s, s + 8); let i;
+      for (i = 8; i < n - (n % 8); i += 8) for (let k = 0; k < 8; k++) r[k] += a[s + i + k];
+      let res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+      for (; i < n; i++) res += a[s + i];
+      return res;
+    }
+    let n2 = Math.floor(n / 2); n2 -= n2 % 8;
+    return summeNp(a, s, n2) + summeNp(a, s + n2, n - n2);
+  }
+  const mittelNp = a => summeNp(a, 0, a.length) / a.length;
+  function median64(a) {
+    const s = a.slice().sort((p, q) => p - q), n = s.length;
+    return n % 2 ? s[n >> 1] : mittelNp([s[n / 2 - 1], s[n / 2]]);
+  }
+
+  /* modell.zeilen_decodieren: Teilwörter → Zeilen {nr, bez, ort, sich} */
+  function zeilenDecodieren(tok, spalte, zeiger) {
+    const n = tok.length;
+    const anker = i => {
+      const gesehen = new Set();
+      while (zeiger[i] !== i && !gesehen.has(i)) { gesehen.add(i); i = zeiger[i]; }
+      return i;
+    };
+    const gruppen = new Map();
+    for (let i = 0; i < n; i++) {
+      if (SPALTEN[spalte[i]] === 'andere') continue;
+      const a = anker(i);
+      if (!gruppen.has(a)) gruppen.set(a, []);
+      gruppen.get(a).push(i);
+    }
+    const zeilen = [];
+    for (const ids of gruppen.values()) {
+      const hm = median64(ids.map(i => tok[i].h));
+      const z = { y: mittelNp(ids.map(i => tok[i].y + tok[i].h / 2)) };
+      for (const name of SPALTEN.slice(1)) {
+        const ii = ids.filter(i => SPALTEN[spalte[i]] === name);
+        const k = i => [rundePy((tok[i].y + tok[i].h / 2) / (hm * 0.8)), tok[i].x];
+        ii.sort((p, q) => { const a = k(p), b = k(q); return a[0] - b[0] || a[1] - b[1]; });
+        z[name] = ii.map(i => tok[i].t).join(' ');
+      }
+      zeilen.push(z);
+    }
+    zeilen.sort((a, b) => a.y - b.y);
+    return zeilen;
+  }
+
+  /* SAMs Ernte (letzteErnte) → roh-Format, wie zuschnitt-probe.mjs (Abschnitt „SLM (04.12.2026)“):
+     fertiger Text je Zelle nach allen Nachlesungen; Höhe aus dem Raster bzw. Zeilenabstand */
+  function ernteZuRoh(e) {
+    if (!e || !e.zellen) return null;
+    const ys = e.zellen.filter(c => c.spalte === 0).map(c => c.y).sort((p, q) => p - q);
+    const d = ys.slice(1).map((y, i) => y - ys[i]).filter(v => v > 5).sort((p, q) => p - q);
+    const hz = e.raster ? (e.raster.hoeheOben + e.raster.hoeheUnten) / 2 : (d.length ? d[d.length >> 1] : 40);
+    const h = Math.max(8, Math.round(0.7 * hz));
+    return { w: e.quelle.breite, h: e.quelle.hoehe, winkel: e.quelle.schraeglage || 0,
+      woerter: e.zellen.filter(c => c.roh && c.x0 !== null && c.x1 !== null).map(c => ({ t: c.roh, c: (c.sicherheit || 0) / 100,
+        x: c.x0, y: Math.round(c.y - h / 2), b: Math.max(1, c.x1 - c.x0), h })) };
+  }
+
+  /* Eingabe-Tensoren fürs Modell (Stapel 1) */
+  function eingaben(tok) {
+    const n = tok.length, z = new Int32Array(n * MAXZ);
+    tok.forEach((t, i) => z.set(zeichenIds(t.t), i * MAXZ));
+    const m = merkmale(tok);
+    return { z, f: m.f, p: m.p, n };
+  }
+
+  /* erstes Maximum je Zeile, wie torch.argmax */
+  function argmax(daten, n, k) {
+    const aus = new Array(n);
+    for (let i = 0; i < n; i++) {
+      let b = 0, bw = -Infinity;
+      for (let j = 0; j < k; j++) { const v = daten[i * k + j]; if (v > bw) { bw = v; b = j; } }
+      aus[i] = b;
+    }
+    return aus;
+  }
+
+  async function laden(ort, quelle, optionen) {
+    const t0 = (typeof performance !== 'undefined' ? performance : Date).now();
+    const sitzung = await ort.InferenceSession.create(quelle, Object.assign({ executionProviders: ['wasm'], graphOptimizationLevel: 'all' }, optionen || {}));
+    const ladezeit = (typeof performance !== 'undefined' ? performance : Date).now() - t0;
+    async function deuten(roh) {
+      const t1 = (typeof performance !== 'undefined' ? performance : Date).now();
+      const tok = teilwoerter(roh);
+      if (!tok.length) return { zeilen: [], tok, spalte: [], zeiger: [], ms: 0 };
+      const e = eingaben(tok), n = e.n;
+      const aus = await sitzung.run({
+        z: new ort.Tensor('int32', e.z, [1, n, MAXZ]),
+        f: new ort.Tensor('float32', e.f, [1, n, 11]),
+        p: new ort.Tensor('float32', e.p, [1, n, 6])
+      });
+      const spalte = argmax(aus.spalte.data, n, SPALTEN.length), zeiger = argmax(aus.zeiger.data, n, n);
+      const zeilen = zeilenDecodieren(tok, spalte, zeiger).map(z => ({ nr: z.nr, bez: z.bez, ort: z.ort, sich: z.sich }));
+      const ms = (typeof performance !== 'undefined' ? performance : Date).now() - t1;
+      return { zeilen, tok, spalte, zeiger, ms, roh: { spalte: aus.spalte.data, zeiger: aus.zeiger.data } };
+    }
+    return { sitzung, ladezeit, deuten };
+  }
+
+  const SLM = { SPALTEN, ZEICHEN, MAXZ, tokens, teilwoerter, zeichenIds, merkmale, zeilenDecodieren, ernteZuRoh, eingaben, argmax, laden, _rundePy: rundePy, _summeNp: summeNp };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SLM;
+  else wurzel.SLM = SLM;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>/* endstufe.js */
+/* Endstufe-3 + Endstufe-4 + Wortkatalog im Browser (16.12.2026, Werkstatt): Übertragung von katalog.py (wort_korrigieren),
+   endstufe3.py (Regeln dehnen, muell, feldnaht, kleber, fiort, kopf – wie voreingestellt) und endstufe4.py, ohne Änderung der
+   Regeln. Pythons Wortgrenzen (\b mit Umlauten) und difflib.SequenceMatcher sind nachgebildet, damit Zahl für Zahl dasselbe
+   herauskommt (Probe: kette-probe.js). */
+(function (wurzel) {
+  'use strict';
+  /* ---------- Pythons re im Unicode-Sinn: \b und \w kennen Umlaute ---------- */
+  const W = '[\\p{L}\\p{N}_]';
+  const GRENZE = `(?:(?<=${W})(?!${W})|(?<!${W})(?=${W}))`;
+  const cache = new Map();
+  function R(src, fl = '') {
+    const key = src + '\u0000' + fl;
+    if (!cache.has(key)) cache.set(key, new RegExp(src.replace(/\\b/g, GRENZE).replace(/\\w/g, W), fl + 'u'));
+    return cache.get(key);
+  }
+  const RG = (src, fl = '') => R(src, fl + 'g');
+  const voll = (src, s, fl = '') => R('^(?:' + src + ')$', fl).exec(s);   // re.fullmatch
+  const am = (src, s, fl = '') => R('^(?:' + src + ')', fl).exec(s);       // re.match
+  const istBuchst = s => s.length > 0 && /^\p{L}+$/u.test(s);
+  const laenge = s => Array.from(s).length;
+  function strip(s, z) { let a = 0, b = s.length; while (a < b && z.includes(s[a])) a++; while (b > a && z.includes(s[b - 1])) b--; return s.slice(a, b); }
+
+  /* ---------- difflib.SequenceMatcher(None, a, b).ratio() ---------- */
+  function ratio(a, b) {
+    a = Array.from(a); b = Array.from(b);
+    const la = a.length, lb = b.length;
+    if (la + lb === 0) return 1.0;
+    const b2j = new Map();
+    b.forEach((c, j) => { if (!b2j.has(c)) b2j.set(c, []); b2j.get(c).push(j); });
+    function laengste(alo, ahi, blo, bhi) {
+      let besti = alo, bestj = blo, bestsize = 0, j2len = new Map();
+      for (let i = alo; i < ahi; i++) {
+        const neu = new Map();
+        for (const j of (b2j.get(a[i]) || [])) {
+          if (j < blo) continue;
+          if (j >= bhi) break;
+          const k = (j2len.get(j - 1) || 0) + 1; neu.set(j, k);
+          if (k > bestsize) { besti = i - k + 1; bestj = j - k + 1; bestsize = k; }
+        }
+        j2len = neu;
+      }
+      while (besti > alo && bestj > blo && a[besti - 1] === b[bestj - 1]) { besti--; bestj--; bestsize++; }
+      while (besti + bestsize < ahi && bestj + bestsize < bhi && a[besti + bestsize] === b[bestj + bestsize]) bestsize++;
+      return [besti, bestj, bestsize];
+    }
+    const schlange = [[0, la, 0, lb]], bloecke = [];
+    while (schlange.length) {
+      const [alo, ahi, blo, bhi] = schlange.pop();
+      const [i, j, k] = laengste(alo, ahi, blo, bhi);
+      if (k) {
+        bloecke.push([i, j, k]);
+        if (alo < i && blo < j) schlange.push([alo, i, blo, j]);
+        if (i + k < ahi && j + k < bhi) schlange.push([i + k, ahi, j + k, bhi]);
+      }
+    }
+    const M = bloecke.reduce((s, x) => s + x[2], 0);
+    return 2.0 * M / (la + lb);
+  }
+  /* Python: sorted(..., reverse=True) über (Zahl, Text) – Gleichstand nach Text absteigend */
+  const absteigend = (p, q) => (q[0] - p[0]) || (q[1] < p[1] ? -1 : q[1] > p[1] ? 1 : 0);
+
+  /* ---------- katalog.py ---------- */
+  const BEZ = `Steckdose Steckdosen Licht Beleuchtung Waschmaschine Geschirrspüler Spülmaschine Trockner Wäschetrockner Kühlschrank
+Gefrierschrank Gefriertruhe Herd E-Herd Elektroherd Kochfeld Backofen Dunstabzug Dunstabzugshaube Mikrowelle
+Heizung Therme Klingel Außenbeleuchtung Außensteckdose Außensteckdosen Rollladen Rollläden Jalousie Markise
+Durchlauferhitzer Warmwasser Boiler Speicher Netzwerk Relais Trafo Transformator Überspannungsschutz
+Überspannungsableiter Hauptschalter Schutzschalter FI-Schutzschalter Fehlerstromschutzschalter FI-Schalter
+Leitungsschutzschalter Sicherung Zähler Pumpe Umwälzpumpe Hebeanlage Lüftung Lüfter Klimaanlage Wärmepumpe
+Gegensprechanlage Sprechanlage Türöffner Rauchmelder Antenne Telefon Garagentor Torantrieb Arbeitsplatte
+Steckdosenring Fußbodenheizung Handtuchheizkörper Spiegelschrank Spiegel Waschtisch Fenster Wand Decke links rechts
+Reserve frei Leerplatz Stromkreis Kreis Verbraucher Allgemein Notbeleuchtung Treppenlicht Stromstoßschalter
+Zeitschalter Dimmer Bewegungsmelder Photovoltaik Wechselrichter Ladestation Kaffeemaschine Wasserkocher
+Elektroinstallation Unterverteilung Hauptverteilung Steuerung Alarmanlage Brandmelder Kühlung Gartenbeleuchtung
+Wallbox Sauna Kamera Kamin Pool Teich Brunnen Whirlpool Aquarium Server Videoüberwachung Garagen Kühltruhe Spüle`.split(/\s+/);
+  const ORTE = `Küche Bad Badezimmer WC Gäste-WC Flur Diele Wohnzimmer Schlafzimmer Kinderzimmer Balkon Abstellraum Abstellkammer
+Arbeitszimmer Esszimmer Essbereich Wohnung Keller Kammer Dachboden Garage Terrasse Hauswirtschaftsraum Waschküche
+Heizungsraum Heizraum Treppenhaus Hausflur Gästezimmer Büro Speisekammer Ankleide Loggia Garten Hof Spitzboden
+Nische Vorraum Eingang Werkstatt Hobbyraum Erdgeschoss Obergeschoss Dachgeschoss Untergeschoss Kellergeschoss
+Außen Wohnbereich Schlafbereich Zimmer Raum Duschbad Dusche Gästebad Kinderbad Elternschlafzimmer Wintergarten
+Carport Schuppen Gartenhaus Technikraum Hausanschlussraum Vorratsraum Lager Laden Praxis Halle Saal Wohnräume`.split(/\s+/);
+  const SCHUTZ = `Std. Std Stdn. Steckd. Steckd SD WM GS WZ SZ KZ EZ AZ Bel. Bel Kü. Kü Wohnz. Schlafz. Abstellr. Waschm. Geschirrsp.
+FI RCD LS LSS RCB Fi Q1 Q2 Q3 F1 F2 F3 u. und mit für bis von der die das Nr. Nr ca. inkl. Kind EG OG DG UG KG HWR
+TV SAT EDV PV USV DSL BMA RWA AP UP
+auslösen monatlich prüfen Prüftaste betätigen Stromkreise rechte linke Wohnungen Räume`.split(/\s+/);
+  function falten(s) { return s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/\p{Mn}/gu, ''); }
+  const KAT = new Map();
+  for (const w of BEZ.concat(ORTE)) { const f = falten(w); if (!KAT.has(f)) KAT.set(f, w); }
+  const SCHUTZ_F = new Set(SCHUTZ.map(falten));
+  const VERW = { '0': 'o', '1': 'l', '|': 'l', '5': 's', '8': 'b', '€': 'e' };
+  function bester(wort) {
+    const f = Array.from(falten(wort)).map(c => VERW[c] || c).join('');
+    if (KAT.has(f)) return [KAT.get(f), 1.0, 1.0];
+    const kand = [], lf = laenge(f);
+    for (const [k, w] of KAT) {
+      if (Math.abs(laenge(k) - lf) > Math.max(2, Math.floor(lf / 4))) continue;
+      const r = ratio(f, k);
+      if (r >= 0.7) kand.push([r, w]);
+    }
+    if (!kand.length) return [null, 0.0, 0.0];
+    kand.sort(absteigend);
+    const zweit = kand.length > 1 ? kand[1][0] : 0.0;
+    return [kand[0][1], kand[0][0], kand[0][0] - zweit];
+  }
+  const schwelle = n => n < 5 ? 1.01 : n < 7 ? 0.83 : n < 10 ? 0.85 : 0.86;
+  function wortKorrigieren(w) {
+    if (SCHUTZ_F.has(falten(w)) || SCHUTZ_F.has(falten(w).replace(/\.+$/, ''))) return [w, false];
+    const L = laenge(w), buchst = Array.from(w).filter(c => /\p{L}/u.test(c)).length;
+    if (buchst < L - 2 || buchst < 3) return [w, false];
+    const [ziel, r, abstand] = bester(w);
+    if (ziel === null) {
+      if (w.includes('-')) { const neu = w.split('-').map(t => wortKorrigieren(t)[0]).join('-'); return [neu, neu !== w]; }
+      return [w, false];
+    }
+    const fz = falten(ziel), fw = falten(w);
+    if (fw.startsWith(fz) && laenge(fw) - laenge(fz) >= 2) return [w, false];
+    if (fw.startsWith(fz) && ['e', 'n', 's'].includes(fw.slice(fz.length))) return [w, false];
+    let neu;
+    if (r === 1.0) neu = ziel;
+    else if (r >= schwelle(L) && abstand >= 0.04) neu = ziel;
+    else return [w, false];
+    if (neu.toLowerCase() === w.toLowerCase()) return [w, false];
+    return [neu, neu !== w];
+  }
+
+  /* ---------- endstufe3.py ---------- */
+  const BEZ_F = new Set(BEZ.map(falten));
+  const STRICH = '–';
+  const BEZ_WORT = {
+    'std': 'Steckdose(n)', 'stdn': 'Steckdose(n)', 'steckd': 'Steckdose(n)', 'sd': 'Steckdose(n)',
+    'steckdose': 'Steckdose', 'steckdosen': 'Steckdosen', 'licht': 'Licht', 'beleuchtung': 'Beleuchtung',
+    'bel': 'Beleuchtung', 'wm': 'Waschmaschine', 'waschm': 'Waschmaschine', 'waschmaschine': 'Waschmaschine',
+    'gs': 'Geschirrspüler', 'geschirrsp': 'Geschirrspüler', 'geschirrspuler': 'Geschirrspüler',
+    'spulmaschine': 'Geschirrspüler', 'trockner': 'Trockner', 'kuhlschrank': 'Kühlschrank',
+    'herd': 'E-Herd', 'e-herd': 'E-Herd', 'elektroherd': 'E-Herd',
+    'uberspannungsschutz': 'Überspannungsableiter', 'uberspannungsableiter': 'Überspannungsableiter',
+    'hauptschalter': 'Hauptschalter', 'hauptsch': 'Hauptschalter', 'hs': 'Hauptschalter',
+    'fi': 'FI-Schutzschalter', 'rcd': 'FI-Schutzschalter', 'rcb': 'FI-Schutzschalter',
+    'fi-schalter': 'FI-Schutzschalter', 'rcd-schalter': 'FI-Schutzschalter', 'fi-schutzschalter': 'FI-Schutzschalter',
+    'fehlerstromschutzschalter': 'Fehlerstromschutzschalter', 'relais': 'Relais', 'trafo': 'Trafo',
+  };
+  const hat = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const GERAET_STECKDOSE = new Set(['Waschmaschine', 'Geschirrspüler', 'Trockner', 'Kühlschrank']);
+  const FI = new Set(['FI-Schutzschalter', 'Fehlerstromschutzschalter']);
+  const ZUSAMMEN = new Set(['Überspannungsableiter', 'E-Herd', 'Hauptschalter', 'Trafo', ...FI]);
+  const RAUM_WORT = {
+    'kuche': 'Küche', 'ku': 'Küche', 'bad': 'Badezimmer', 'badezimmer': 'Badezimmer', 'wc': 'WC', 'flur': 'Flur',
+    'diele': 'Diele', 'wohnzimmer': 'Wohnzimmer', 'wz': 'Wohnzimmer', 'wohnz': 'Wohnzimmer',
+    'schlafzimmer': 'Schlafzimmer', 'sz': 'Schlafzimmer', 'schlafz': 'Schlafzimmer',
+    'kinderzimmer': 'Kinderzimmer', 'kz': 'Kinderzimmer', 'kind': 'Kinderzimmer', 'balkon': 'Balkon',
+    'abstellraum': 'Abstellraum', 'abstellr': 'Abstellraum', 'arbeitszimmer': 'Arbeitszimmer',
+    'esszimmer': 'Esszimmer', 'wohnung': 'Wohnung', 'keller': 'Keller', 'kammer': 'Kammer',
+    'dachboden': 'Dachboden', 'garage': 'Garage', 'terrasse': 'Terrasse', 'gaste-wc': 'Gäste-WC',
+    'gastezimmer': 'Gästezimmer', 'buro': 'Büro', 'hauswirtschaftsraum': 'Hauswirtschaftsraum', 'hwr': 'Hauswirtschaftsraum',
+    'waschkuche': 'Waschküche', 'heizungsraum': 'Heizungsraum', 'treppenhaus': 'Treppenhaus', 'garten': 'Garten',
+    'speisekammer': 'Speisekammer', 'loggia': 'Loggia', 'nische': 'Nische', 'werkstatt': 'Werkstatt',
+    'dusche': 'Dusche', 'duschbad': 'Duschbad', 'gastebad': 'Gästebad', 'wintergarten': 'Wintergarten',
+  };
+  const FUELL = new Set(['u', 'und', '+', '&', 'mit']);
+  const LAGE = new Set(['wand', 'fenster', 'tur', 'decke', 'boden', 'links', 'rechts', 'mitte', 'oben', 'unten', 'eingang', 'sockel']);
+  const schluessel = w => falten(w).replace(/[.:]+$/, '');
+  const wortNorm = w => wortKorrigieren(w)[0];
+  const zahlen = t => (t.match(/\d+/g) || []).map(Number);
+
+  function nummer(nr, erwartet) {
+    let t = (nr || '').trim();
+    t = t.replace(RG('(?<=\\d)[lI](?=\\d|\\s*-)|(?:(?<=^)|(?<=[\\s\\-–]))[lI](?=\\d)'), '1');
+    const k = am('\\s*([QFqf]\\s?\\d{1,2})\\b', t);
+    const zs = zahlen(t);
+    if (k && !R('\\d\\s*[-–/]').test(t)) return [k[1].toUpperCase().replace(/ /g, ''), null];
+    if (!zs.length) return [String(erwartet), [erwartet, erwartet]];
+    const a = zs[0], mx = Math.max(...zs);
+    const b = zs.length > 1 && mx > a && mx - a < 20 ? mx : a;
+    return [a === b ? String(a) : `${a}${STRICH}${b}`, [a, b]];
+  }
+
+  const TRENN = R('\\s*(?:/|,|;|\\+|&|\\bund\\b|\\bu\\.(?=\\s|$))\\s*');
+  function vorputzen(text) {
+    let t = text || '';
+    t = t.replace(RG('(?<=[a-zäöüß])u\\.'), ' u. ');
+    t = t.replace(RG('\\.(?=[A-ZÄÖÜ])'), '. ');
+    t = t.replace(RG('\\bF[l1|]\\b(?=\\s*-|\\s*[Ss]chutz)'), 'FI');
+    t = t.replace(RG('\\b(FI|Fi|RCD)\\s*-\\s+(?=[A-Za-z])'), '$1-');
+    t = t.replace(RG('\\bE\\s*-\\s*Herd'), 'E-Herd');
+    t = t.replace(RG('\\b([A-Za-z])\\s([A-Z])\\b'), (m, a, b) => (a + b).toUpperCase());
+    return t;
+  }
+  const teile = text => vorputzen(text).split(TRENN).map(t => (t || '').trim()).filter(t => t);
+  const wortTeile = seg => seg.replace(RG('([a-zäöüß])([A-ZÄÖÜ])'), '$1 $2').split(/\s+/).filter(w => w);
+
+  const GERAETE_ZIEL = (() => { const d = new Map(); for (const w of BEZ) d.set(falten(w), w); return [...d.entries()].sort((p, q) => p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0); })();
+  function geraetTolerant(w) {
+    let f = falten(w); const abk = f.endsWith('.');
+    f = f.replace(/\.+$/, '');
+    if (laenge(f) < 4 || !istBuchst(f)) return null;
+    const kand = [];
+    for (const [k, ziel] of GERAETE_ZIEL) {
+      let r;
+      if (abk && laenge(f) >= 4) r = ratio(f, Array.from(k).slice(0, laenge(f)).join(''));
+      else if (laenge(f) >= 7 && Math.abs(laenge(k) - laenge(f)) <= 2) r = ratio(f, k);
+      else continue;
+      kand.push([r, ziel]);
+    }
+    if (!kand.length) return null;
+    kand.sort(absteigend);
+    const [r, ziel] = kand[0], zweit = kand.length > 1 ? kand[1][0] : 0;
+    return r >= (abk ? 0.8 : 0.78) && r - zweit >= 0.05 ? ziel : null;
+  }
+  function raumTolerant(k) {
+    const kand = Object.keys(RAUM_WORT).filter(r => laenge(r) >= 4 && Math.abs(laenge(r) - laenge(k)) <= 1).map(r => [ratio(k, r), r]).sort(absteigend);
+    if (kand.length && kand[0][0] >= 0.6 && (kand.length === 1 || kand[0][0] - kand[1][0] >= 0.15) && !(k.endsWith('ung') || k.endsWith('en'))) return kand[0][1];
+    return null;
+  }
+  function segmentDeuten(seg) {
+    const ws = wortTeile(seg), bez = [], raeume = [], rest = [], abk = [];
+    let i = 0;
+    while (i < ws.length) {
+      let w = ws[i], k = schluessel(wortNorm(w));
+      if (FUELL.has(k) || voll('\\d+[.)]?', w)) { i++; continue; }
+      let m = voll('(kz|k|kind)(\\d)', k);
+      if (m) { raeume.push('Kinderzimmer ' + m[2]); i++; continue; }
+      if (i + 1 < ws.length && !hat(RAUM_WORT, k) && !hat(BEZ_WORT, k)) {
+        const j = w + ws[i + 1], kj = schluessel(wortNorm(j));
+        if (hat(RAUM_WORT, kj) || hat(BEZ_WORT, kj) || BEZ_F.has(kj)) { w = j; i++; k = kj; }
+      }
+      const m2 = voll('(kinderzimmer|zimmer)(\\d)', k);
+      if (m2) { raeume.push(m2[1] === 'kinderzimmer' ? 'Kinderzimmer ' + m2[2] : w); i++; continue; }
+      if (!hat(RAUM_WORT, k) && !hat(BEZ_WORT, k) && !BEZ_F.has(k) && istBuchst(k) && laenge(k) >= 5) {
+        const kr = raumTolerant(k); if (kr) k = kr;
+      }
+      if (hat(RAUM_WORT, k)) {
+        let r = RAUM_WORT[k];
+        if (r === 'Kinderzimmer' && i + 1 < ws.length && voll('\\d', ws[i + 1])) { r += ' ' + ws[i + 1]; i++; }
+        raeume.push(r);
+      } else if (hat(BEZ_WORT, k)) bez.push(BEZ_WORT[k]);
+      else if (voll('e\\s?-?\\s?herd', k)) bez.push('E-Herd');
+      /* (v0.62, Prüfstand: „Licht DA“ wurde „Licht“) unklare Abkürzung aus zwei Großbuchstaben hinter einem Wort bleibt stehen */
+      else if (NEU.includes('abk2') && voll('[A-ZÄÖÜ]{2}', w)) { if (bez.length) bez.push(w); else abk.push(w); }
+      else if (laenge(k) <= 2 && k !== 'e' && !voll('\\d+', k)) { /* Schnipsel */ }
+      else if (voll('[a-zäöüß]{3,4}', w) && !FUELL.has(k) && !LAGE.has(k) && !BEZ_F.has(schluessel(wortNorm(w)))
+               && ws.some(x => x !== w && (hat(BEZ_WORT, schluessel(x)) || BEZ_F.has(falten(x))))) { /* muell */ }
+      else {
+        let n = wortNorm(w);
+        if (!BEZ_F.has(schluessel(n)) && !hat(BEZ_WORT, schluessel(n))) {
+          const t = geraetTolerant(w);
+          if (t) { const k2 = schluessel(t); n = hat(BEZ_WORT, k2) ? BEZ_WORT[k2] : t; }
+        }
+        bez.push(n);
+      }
+      i++;
+    }
+    const s = bez.join(' ').split('E - Herd').join('E-Herd').split('E -Herd').join('E-Herd');
+    return [s, raeume, rest.join(' '), abk];
+  }
+  const GRUND = new Set(['Licht', 'Beleuchtung', 'Steckdose', 'Steckdosen', 'Steckdose(n)']);
+  function grundTeilen(item) { const ws = item.split(' '); return ws.length >= 2 && ws.every(w => GRUND.has(w)) ? ws : [item]; }
+  const HINWEIS_W = RG('\\b(einmal|monatlich|halbj.hrlich|j.hrlich|regelm..ig)\\b(\\s+(ausl.sen|pr.fen|dr.cken|bet.tigen))?', 'i');
+  const HINWEIS = RG('(einmal\\s+)?(monatlich|halbj.hrlich|j.hrlich)?\\s*(ausl.sen|pr.fen|pr.ftaste\\S*|dr.cken|bet.tigen)', 'i');
+  const LEERWORT = new Set(['fur', 'stromkreis', 'stromkreise', 'sk', 'kreis', 'kreise', 'nr', 'von', 'bis', 'und', 'u']);
+
+  function bezOrt(bezT, ortT, istFi) {
+    let bezItems = [], raeume = []; const ortRest = [];
+    for (const seg of teile(bezT)) {
+      if (voll('\\d', seg) && raeume.length && voll('\\D+ \\d', raeume[raeume.length - 1])) { raeume.push(raeume[raeume.length - 1].slice(0, -1) + seg); continue; }
+      const [b, r, rest] = segmentDeuten(seg);
+      if (b) bezItems = bezItems.concat(grundTeilen(b));
+      raeume = raeume.concat(r);
+      if (rest) ortRest.push(rest);
+    }
+    if (istFi) {
+      const roh = bezT.toLowerCase();
+      const name = R('feh.erstr').test(roh) ? 'Fehlerstromschutzschalter' : 'FI-Schutzschalter';
+      const m = R('(feh.erstr\\S*(\\s*\\S*schalter|\\s*\\S*scha.ter)?|(fi|f[l1]|rcd|rcb)\\s*-?\\s*(schutz)?(scha.ter)?\\b|\\S*schutzscha.ter)').exec(roh);
+      let rest = m ? strip((bezT.slice(0, m.index) + ' ' + bezT.slice(m.index + m[0].length)).trim(), ' -:,') : '';
+      rest = rest.replace(R('^\\d+\\s*[-–]\\s*\\d+\\s*'), '').trim();
+      const o = ortT.trim();
+      const m2 = R('^(f.r)\\s+', 'i').exec(o);
+      const beschr = (m2 && rest) ? m2[1] + ' ' + rest + ' ' + o.slice(m2[0].length) : [o, rest].filter(x => x).join(' ');
+      return [[name], [], beschr];
+    }
+    for (const seg of teile(ortT.replace(HINWEIS_W, ' '))) {
+      if (voll('\\d', seg) && raeume.length && voll('\\D+ \\d', raeume[raeume.length - 1])) { raeume.push(raeume[raeume.length - 1].slice(0, -1) + seg); continue; }
+      let [b, r, rest, abk] = segmentDeuten(seg);
+      /* (v0.62, Prüfstand IMG_6674 „Licht | Flur/Küche DA“) Kürzel in der Ortsspalte gehört zur Bezeichnung */
+      if (abk.length) { if (bezItems.length) bezItems[bezItems.length - 1] += ' ' + abk.join(' '); else bezItems.push(abk.join(' ')); }
+      raeume = raeume.concat(r);
+      if (b && b.split(' ').every(w => BEZ_F.has(falten(w)) || hat(BEZ_WORT, schluessel(w)) || LAGE.has(falten(w)))) {
+        b = lageKlein(b);   // (v0.62, Prüfstand: „Steckdosen Rechts“) Lagewörter klein
+        const letzte = bezItems.length ? bezItems[bezItems.length - 1] : null;
+        if (b.split(' ').every(w => LAGE.has(falten(w))) && letzte !== null && letzte.split(' ').every(w => LAGE.has(falten(w)) || w.startsWith('Steckdose') || w.startsWith('Licht') || w.startsWith('Beleuchtung')))
+          bezItems[bezItems.length - 1] = letzte + ' ' + b;
+        else bezItems.push(b);
+        b = '';
+      }
+      if (b && !r.length) {
+        if (BEZ_F.has(falten(b)) && !LAGE.has(falten(b))) bezItems.push(b);
+        else if (R('steckdose|licht|beleuchtung').test(falten(b))) { if (bezItems.length) bezItems[bezItems.length - 1] += ' ' + b; else bezItems.push(b); }
+        else ortRest.push(b);
+      } else if (b) ortRest.push(b);
+      if (rest) ortRest.push(rest);
+    }
+    return [bezItems, raeume, ortRest.join(', ')];
+  }
+  const NEU = typeof process !== 'undefined' && process.env && process.env.ES_NEU !== undefined ? process.env.ES_NEU.split(',') : ['abk2', 'lage', 'umlaut', 'sich'];
+  const lageKlein = t => !NEU.includes('lage') ? t :  t.split(' ').map(w => LAGE_KLEIN.has(falten(w)) ? w.toLowerCase() : w).join(' ');
+  const LAGE_KLEIN = new Set(['links', 'rechts', 'oben', 'unten']);   // nur die Lagewörter, die klein geschrieben werden (Fenster, Wand … bleiben groß)
+  /* (v0.62, Prüfstand: „Wohnraume“) verlorenen Umlaut aus dem Wortkatalog ergänzen – nur wo das Wort sonst gleich ist */
+  const UMLAUT = /[äöüÄÖÜß]/;
+  const umlautZurueck = t => (t || '').replace(/[A-Za-zÄÖÜäöüß]+/g, w => {
+    if (UMLAUT.test(w)) return w;
+    const k = KAT.get(falten(w));
+    if (!k || !UMLAUT.test(k) || falten(k) !== falten(w)) return w;
+    return w[0] === w[0].toUpperCase() ? k : k.toLowerCase();
+  });
+  function bezSchema(items, raeume) {
+    if (items.length && items.every(it => it.split(' ').every(w => LAGE.has(falten(w)))))
+      items = ['Steckdose(n) ' + items.flatMap(it => lageKlein(it).split(' ')).join(', ')];
+    let aus = [];
+    for (const it of items) {
+      const ws = it.split(' ');
+      if (ws.length >= 3 && ws[0].startsWith('Steckdose') && GERAET_STECKDOSE.has(ws[1]) && BEZ_F.has(falten(ws[2])) && !LAGE.has(falten(ws[2])))
+        aus.push('Steckdosen ' + ws[1] + ', ' + ws.slice(2).join(' '));
+      else if (ws.length >= 2 && ws[0].startsWith('Steckdose') && GERAET_STECKDOSE.has(ws[1])) aus.push('Steckdose ' + ws.slice(1).join(' '));
+      else if (GERAET_STECKDOSE.has(ws[0])) aus.push('Steckdose ' + it);
+      else aus.push(it);
+    }
+    const gerae = aus.filter(a => a.startsWith('Steckdose ') && GERAET_STECKDOSE.has(a.split(' ').slice(1).join(' ').split(' ')[0]));
+    if (gerae.length >= 2) aus = aus.filter(a => !gerae.includes(a)).concat(['Steckdosen ' + gerae.map(g => g.slice(g.indexOf(' ') + 1)).join(', ')]);
+    if (aus.some(a => a.includes('E-Herd') || a.includes('Geschirrspüler')) && !raeume.length) raeume = ['Küche'];
+    const gesehen = new Set(), b = [];
+    for (const a of aus) { const g = ['Steckdose', 'Steckdosen', 'Steckdose(n)'].includes(a) ? 'steckdose' : a; if (!gesehen.has(g)) { gesehen.add(g); b.push(a); } }
+    return [b.join(', '), raeume];
+  }
+  function fuerText(ortT) {
+    let t = (ortT || '').replace(HINWEIS, ' ');
+    t = strip(t.replace(/\s+/g, ' ').trim(), ' ,;:');
+    const woerter = (t.match(/[A-Za-zÄÖÜäöüß]+/g) || []).filter(w => !LEERWORT.has(falten(w)) && laenge(w) > 3);
+    if (woerter.length) return t.replace(RG('(\\d+)\\s*[-–/]\\s*(\\d+)'), (m, a, b) => `${parseInt(a, 10)}${STRICH}${parseInt(b, 10)}`);
+    const zs = t.match(/\d+/g) || [];
+    if (zs.length >= 2) return `(für ${parseInt(zs[0], 10)}${STRICH}${parseInt(zs[zs.length - 1], 10)})`;
+    if (zs.length === 1) return `(für ${parseInt(zs[0], 10)})`;
+    return (ortT || '').trim();
+  }
+  function sicherung(s, istFi) {
+    let t = (s || '').trim();
+    if (!t) return '';
+    t = t.replace(RG('(?<=[BC\\d])[Il|](?=\\d)'), '1');
+    t = t.replace(RG('(?<=\\d)[oO](?![a-z])'), '0');
+    t = t.replace(RG('\\bLSS?(?=[BC]\\s?\\d)'), 'LS ');
+    t = t.replace(RG('(?<=\\d)\\s?(A|a)(?=LS)'), ' A ');
+    if (istFi) {
+      let zs = (t.match(/\d+(?:[,.]\d+)?/g) || []).filter(z => !['30', '0,03', '0.03', '003'].includes(z));
+      zs = zs.filter(z => /^\d+$/.test(z) && parseInt(z, 10) >= 10 && parseInt(z, 10) <= 125);
+      return zs.length ? `FI ${parseInt(zs[0], 10)} A / 30 mA` : '';
+    }
+    let m = R('(?<![A-Za-z])([BCbc])\\s*-?\\s*(\\d{1,3})').exec(t);
+    if (m) return `${m[1].toUpperCase()} ${parseInt(m[2], 10)} A`;
+    m = R('(\\d{1,3})\\s*(?:[Aa]\\b|Amp)').exec(t);
+    if (m) return `${parseInt(m[1], 10)} A`;
+    m = voll('\\s*(\\d{1,3})\\s*', t);
+    if (m && [6, 10, 13, 16, 20, 25, 32, 35, 40, 50, 63].includes(parseInt(m[1], 10))) return `${parseInt(m[1], 10)} A`;
+    return '';
+  }
+  function feldnaht(z) {
+    z = Object.assign({}, z);
+    const b = (z.bez || '').trim(), o = (z.ort || '').trim();
+    const m = voll('(.*?)\\s*(und|\\+|&)', b);
+    if (m && voll('(.*\\D)\\s(\\d+)\\s(\\d+)', o)) { z.bez = m[1]; z.ort = o.replace(R('(\\d+)\\s(\\d+)$'), '$1 und $2'); }
+    else if (o.startsWith('+') && b) { z.bez = b + ' ' + o; z.ort = ''; }
+    else if (!b && am('(Std|SD|Steckd)\\b\\.?', o, 'i')) { z.bez = o; z.ort = ''; }
+    return z;
+  }
+  const KOPF_GERAET = ['trafo', 'e-herd', 'fi-schutzschalter', 'fehlerstromschutzschalter', 'überspannungsableiter', 'hauptschalter'];
+  function zuletztZusammen(zz) {
+    const ab = nr => { const m = voll('\\s*(\\d+)\\s*(?:[-–]\\s*(\\d+))?\\s*', nr || ''); return m ? [parseInt(m[1], 10), parseInt(m[2] || m[1], 10)] : null; };
+    const gl = s => (s || '').toLowerCase().replace(/\s+/g, '');
+    zz = zz.map(z => Object.assign({}, z));
+    for (const z of zz) {
+      const a = ab(z.nr);
+      if (a && z.bez) { const m = am('(\\d+)(?=[A-Za-zÄÖÜ])', z.bez); if (m && a.includes(parseInt(m[1], 10))) z.bez = z.bez.slice(m[0].length); }
+      if (['fi-schutzschalter', 'fehlerstromschutzschalter'].some(p => gl(z.bez).startsWith(p)) && z.ort) {
+        const m = voll('\\(?\\s*für\\s+([A-Za-zäöü ]*?)\\s*(\\d+)\\s*[-–]\\s*(\\d+)\\s*\\)?', z.ort);
+        if (m && m[1].trim() && gl(m[1]).includes('kreis')) z.ort = `(für ${m[2]}${STRICH}${m[3]})`;
+      }
+    }
+    const aus = [];
+    for (const z of zz) {
+      const v = aus.length ? aus[aus.length - 1] : null, av = v ? ab(v.nr) : null, az = ab(z.nr);
+      if (v && av && az && az[0] === av[1] + 1 && gl(v.bez) === gl(z.bez) && KOPF_GERAET.some(p => gl(z.bez).startsWith(p))
+          && (gl(z.ort) === gl(v.ort) || !z.ort || !v.ort) && (gl(z.sich) === gl(v.sich) || !z.sich || !v.sich)) {
+        v.nr = `${av[0]}${STRICH}${az[1]}`; v.ort = v.ort || z.ort; v.sich = v.sich || z.sich; continue;
+      }
+      aus.push(z);
+    }
+    return aus;
+  }
+  function endstufe3(zeilen) {
+    const aus = []; let erwartet = 1; const leer = new Set();
+    zeilen = zeilen.map(feldnaht);
+    for (const z of zeilen) {
+      const nrT = z.nr || '', bezT = z.bez || '', ortT = z.ort || '', sichT = z.sich || '';
+      if (!(bezT.trim() || ortT.trim() || sichT.trim())) {
+        if (nrT.trim()) { const [, ab] = nummer(nrT, erwartet); if (ab) { erwartet = ab[1] + 1; for (let x = ab[0]; x <= ab[1]; x++) leer.add(x); } }
+        continue;
+      }
+      if (!nrT.trim() && !bezT.trim() && !ortT.trim() && aus.length && !aus[aus.length - 1].sich) { aus[aus.length - 1].sich = sicherung(sichT, aus[aus.length - 1]._fi); continue; }
+      if (!nrT.trim() && !bezT.trim() && aus.length && ortT.trim()) {
+        const [, r, rest] = bezOrt('', ortT, false), v = aus[aus.length - 1];
+        for (const x of r) if (!v._raeume.includes(x)) v._raeume.push(x);
+        if (rest) v._rest = [v._rest, rest].filter(x => x).join(', ');
+        continue;
+      }
+      const [nr, ab] = nummer(nrT, erwartet);
+      if (ab) erwartet = ab[1] + 1;
+      const dicht = falten(bezT).replace(/\s+/g, '');
+      const istFi = R('\\b(fi|rcd|rcb)\\b|feh.erstr|schutzscha').test(falten(bezT) + ' ' + dicht) || R('30\\s?ma|0[,.]03').test(falten(sichT));
+      const [items, raeume, rest] = bezOrt(bezT, ortT, istFi);
+      aus.push({ nr, _ab: ab, _items: items, _raeume: raeume, _rest: rest, _fi: istFi, sich: sicherung(sichT, istFi) });
+    }
+    const zeil = [];
+    for (const r of aus) {
+      let [bez, raeume] = bezSchema(r._items, r._raeume), ort;
+      if (r._fi) { if (!bez) bez = 'FI-Schutzschalter'; ort = fuerText(r._rest); }
+      else { const d = []; for (const x of raeume) if (!d.includes(x)) d.push(x); ort = d.concat(r._rest ? [r._rest] : []).join(', '); }
+      zeil.push({ nr: r.nr, bez, ort, sich: r.sich, _ab: r._ab });
+    }
+    zeil.forEach((z, i) => {
+      if (!ZUSAMMEN.has(z.bez) || !z._ab) return;
+      const [a, b] = z._ab;
+      if ([i - 1, i + 1].some(j => j >= 0 && j < zeil.length && zeil[j].bez === z.bez && zeil[j]._ab && Math.abs(zeil[j]._ab[0] - a) <= Math.max(1, b - a + 1))) return;
+      const vor = i && zeil[i - 1]._ab ? zeil[i - 1]._ab[1] : 0;
+      const nach = i + 1 < zeil.length && zeil[i + 1]._ab ? zeil[i + 1]._ab[0] : 1e6;
+      let runB = b;
+      while (leer.has(runB + 1) && runB + 1 < nach) runB++;
+      if (runB - b > 3) runB = b;
+      if (runB !== b) { z._ab = [a, runB]; z.nr = `${a}${STRICH}${runB}`; }
+      void vor;
+    });
+    const fertig = [];
+    for (const z of zeil) {
+      const v = fertig.length ? fertig[fertig.length - 1] : null;
+      if (v && ZUSAMMEN.has(z.bez) && v.bez === z.bez && v._ab && z._ab && z._ab[0] === v._ab[1] + 1 && (z.ort === v.ort || !z.ort || !v.ort) && (z.sich === v.sich || !z.sich || !v.sich)) {
+        v._ab = [v._ab[0], z._ab[1]]; v.nr = `${v._ab[0]}${STRICH}${v._ab[1]}`; v.ort = v.ort || z.ort; v.sich = v.sich || z.sich; continue;
+      }
+      fertig.push(z);
+    }
+    return zuletztZusammen(fertig.map(z => ({ nr: z.nr, bez: z.bez, ort: z.ort, sich: z.sich })));
+  }
+
+  /* ---------- endstufe4.py ---------- */
+  const GERAET4 = R('^(relais|stromstoßschalter|stromstossschalter|fernschalter|schütz|schuetz|eltako)$', 'i');
+  const WEG4 = R('^(lss|ls|leitungsschutzschalter|sicherungen|automaten|fi|rcd)$', 'i');
+  const AMP4 = R('^(.*?[A-Za-zÄÖÜäöüß.])\\s*(\\d{1,2})\\s?A$');
+  const GERAETE2 = new Set(['Waschmaschine', 'Spiegelschrank', 'Trockner', 'Geschirrspüler', 'Kühlschrank', 'Mikrowelle', 'Dunstabzug',
+    'Dunstabzugshaube', 'Backofen', 'Gefrierschrank', 'Gefriertruhe', 'Wäschetrockner', 'Kaffeemaschine']);
+  const HINW4 = R('^(einmal|monatlich|jährlich|halbjährlich|prüfen|testen|bitte|auslösen|prüftaste|regelmäßig|mtl\\.?)$', 'i');
+  function endstufe(zeilen) {
+    const neu = []; let kopf = null;
+    for (let z of zeilen) {
+      z = Object.assign({}, z);
+      const nr = (z.nr || '').trim(), ort = (z.ort || '').trim(); let bez = (z.bez || '').trim();
+      if (!/\d/.test(nr)) {
+        if (GERAET4.test(bez) && !ort) { kopf = bez; continue; }
+        if (WEG4.test(bez) && !ort) { kopf = null; continue; }
+      } else if (kopf && !bez && ort) z.bez = kopf;
+      z.bez = (z.bez || '').replace(RG('(?<![A-Za-zÄÖÜäöüß])AP(?![A-Za-zÄÖÜäöüß])'), 'Arbeitsplatte');
+      bez = z.bez.trim();
+      if (!(z.sich || '').trim()) {
+        const m = AMP4.exec(bez);
+        if (m && !/\d/.test(m[1])) { z.bez = m[1].trim(); z.sich = m[2] + ' A'; }
+        else if (voll('\\d{1,2}\\s?A?', ort)) { z.ort = ''; z.sich = ort.replace(/\D/g, '') + ' A'; }
+      }
+      neu.push(z);
+    }
+    let E = endstufe3(neu);
+    for (const z of E) {
+      const b = z.bez || '', o = (z.ort || '').split(R('\\s*,\\s*')).filter(x => x && x !== '—');
+      if (b.startsWith('Steckdose(n)') && o.length >= 2) z.bez = 'Steckdosen' + b.slice('Steckdose(n)'.length);
+    }
+    const fuer = o => { const m = R('für\\D{0,20}?(\\d{1,2})\\s*[-–]\\s*(\\d{1,2})').exec(o || ''); return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : null; };
+    const span = nr => { const k = zahlen(nr || ''); return k.length ? [k[0], k[k.length - 1]] : null; };
+    const gleich = (p, q) => p && q && p[0] === q[0] && p[1] === q[1];
+    const E2 = [];
+    for (const z of E) {
+      const v = E2.length ? E2[E2.length - 1] : null;
+      if (v && (z.bez || '').includes('FI') && v.bez === z.bez && fuer(z.ort) && gleich(fuer(z.ort), fuer(v.ort)) && span(v.nr) && span(z.nr)
+          && span(z.nr)[0] === span(v.nr)[1] + 1 && (z.sich === v.sich || !z.sich || !v.sich)) {
+        const a = span(v.nr)[0], bb = span(z.nr)[1], f = fuer(z.ort);
+        v.nr = `${a}–${bb}`; v.ort = `(für ${f[0]}–${f[1]})`; v.sich = v.sich || z.sich; continue;
+      }
+      E2.push(z);
+    }
+    for (const z of E2) {
+      const o = z.ort || '';
+      if (o && !o.startsWith('(')) {
+        const t = o.split(R('\\s*,\\s*')).filter(x => x);
+        const rest = t.filter(x => !x.trim().split(/\s+/).filter(w => w).every(w => HINW4.test(w)));
+        if (rest.length !== t.length) z.ort = rest.join(', ');
+      }
+      const m = voll('Steckdose(?:n|\\(n\\))? ([A-ZÄÖÜ][a-zäöüß]+)(?:,)? ([A-ZÄÖÜ][a-zäöüß]+)', z.bez || '');
+      if (m && m[1] === 'Waschmaschine' && GERAETE2.has(m[2])) z.bez = `Steckdosen ${m[1]}, ${m[2]}`;
+      z.bez = (z.bez || '').replace(RG(',\\s*(Reserve)\\b'), ' $1');
+      if (NEU.includes('umlaut')) { z.bez = umlautZurueck(z.bez); z.ort = umlautZurueck(z.ort); }
+      if (NEU.includes('lage')) z.bez = z.bez.split(' ').map((w, i) => i && LAGE_KLEIN.has(falten(w)) ? w.toLowerCase() : w).join(' ');
+    }
+    return E2;
+  }
+
+  const SLMEndstufe = { endstufe, endstufe3, wortKorrigieren, falten, ratio, KAT, _bester: bester };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SLMEndstufe;
+  else wurzel.SLMEndstufe = SLMEndstufe;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>/* vorstufen.js */
+/* Vorstufen der SLM-Kette 8b im Browser (16.12.2026, Werkstatt): Übertragung von nachsuche4 (N4), erkdazu --nur-tabelle (W1),
+   zweitmeinung (Z1), geraderichten (R1, ab 1,5°) und zuverl (Wortprüfung) ohne Änderung der Regeln. Die Ausrichtung zweier
+   Lesungen ist die feste Rechnung aus aehnlich.py (alle Punktpaare, dann kleinste Quadrate) statt OpenCVs RANSAC – in Python
+   gemessen gleich gut (alt 353/395, neu 45/50, Robustheit 1260 statt 1261/1494). Braucht endstufe.js (Katalog, ratio).
+   Eingabe je Lesung: roh {w, h, woerter:[{t,c,x,y,b,h,z,s}], erk:[…]} wie zuschnitt-probe.mjs, dazu die Zweitlesung py
+   {woerter:[{t,c,x,y,b,h,t2,c2}]} (py_ocr.py). */
+(function (wurzel) {
+  'use strict';
+  const E = typeof module !== 'undefined' && module.exports ? require('./endstufe.js') : wurzel.SLMEndstufe;
+  const { falten, ratio, KAT } = E;
+  const laenge = s => Array.from(s).length;
+  const kopie = o => JSON.parse(JSON.stringify(o));
+  const NW = '[^\\p{L}\\p{N}_]';
+  const n = t => (t || '').toLowerCase().replace(/[^a-z0-9äöüß]/gu, '');
+  const median = a => { const s = a.slice().sort((p, q) => p - q), k = s.length; return k % 2 ? s[k >> 1] : (s[k / 2 - 1] + s[k / 2]) / 2; };
+
+  /* ---------- aehnlich.py: Ähnlichkeitsabbildung ohne Zufall ---------- */
+  function aehnlich(src, dst, schwelle = 15.0) {
+    const k = src.length;
+    const proj = (a, b, tx, ty) => src.map(([x, y], i) => Math.hypot(a * x - b * y + tx - dst[i][0], b * x + a * y + ty - dst[i][1]) < schwelle);
+    if (k < 2) return [null, new Array(k).fill(false)];
+    let best = -1, bi = null;
+    for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) {
+      const sx = src[j][0] - src[i][0], sy = src[j][1] - src[i][1], dx = dst[j][0] - dst[i][0], dy = dst[j][1] - dst[i][1];
+      const q = sx * sx + sy * sy;
+      if (q < 1e-9) continue;
+      const a = (sx * dx + sy * dy) / q, b = (sx * dy - sy * dx) / q;
+      const tx = dst[i][0] - (a * src[i][0] - b * src[i][1]), ty = dst[i][1] - (b * src[i][0] + a * src[i][1]);
+      const inl = proj(a, b, tx, ty), z = inl.filter(Boolean).length;
+      if (z > best) { best = z; bi = inl; }
+    }
+    if (!bi || best < 2) return [null, new Array(k).fill(false)];
+    const s = src.filter((_, i) => bi[i]), d = dst.filter((_, i) => bi[i]), m = s.length;
+    const ms = [s.reduce((p, v) => p + v[0], 0) / m, s.reduce((p, v) => p + v[1], 0) / m];
+    const md = [d.reduce((p, v) => p + v[0], 0) / m, d.reduce((p, v) => p + v[1], 0) / m];
+    let q = 0, za = 0, zb = 0;
+    for (let i = 0; i < m; i++) {
+      const s0 = [s[i][0] - ms[0], s[i][1] - ms[1]], d0 = [d[i][0] - md[0], d[i][1] - md[1]];
+      q += s0[0] * s0[0] + s0[1] * s0[1]; za += s0[0] * d0[0] + s0[1] * d0[1]; zb += s0[0] * d0[1] - s0[1] * d0[0];
+    }
+    if (q < 1e-9) return [null, new Array(k).fill(false)];
+    const a = za / q, b = zb / q, tx = md[0] - (a * ms[0] - b * ms[1]), ty = md[1] - (b * ms[0] + a * ms[1]);
+    return [[[a, -b, tx], [b, a, ty]], proj(a, b, tx, ty)];
+  }
+  const anwenden = (M, x, y) => [M[0][0] * x + M[0][1] * y + M[0][2], M[1][0] * x + M[1][1] * y + M[1][2]];
+  const f32 = v => Math.fround(v);
+  function eind(L) {
+    const d = new Map();
+    for (const w of L) { const k = n(w.t); if (laenge(k) >= 2) { if (!d.has(k)) d.set(k, []); d.get(k).push(w); } }
+    const aus = new Map();
+    for (const [k, v] of d) if (v.length === 1) aus.set(k, v[0]);
+    return aus;
+  }
+  /* Abbildung der Zweitlesung p auf SAMs Wörter W (eindeutige Wörter als Passpunkte) */
+  function ausrichten(p, W) {
+    const a = eind(p), b = eind(W), ks = [...a.keys()].filter(k => b.has(k));
+    if (ks.length < 4) return null;
+    const mitte = w => [f32(w.x + w.b / 2), f32(w.y + w.h / 2)];
+    const [M, inl] = aehnlich(ks.map(k => mitte(a.get(k))), ks.map(k => mitte(b.get(k))));
+    if (!M || inl.filter(Boolean).length < 4) return null;
+    return M;
+  }
+
+  /* ---------- zuverl.py: Wortprüfung ---------- */
+  const FUELL = new Set(`für und mit von bis zu zum zur im in am an auf vor hinter neben über unter oben unten vorne hinten links rechts
+linke rechte linker rechter seite mitte alle nachfolgende folgende stromkreise stromkreis räume raum wohnräume tür tor
+haus wohnung keller dach boden außen innen strecke`.split(/\s+/).map(falten));
+  const KATS = [...KAT.keys()];
+  const bekanntTeil = b => KATS.some(k => b.startsWith(k) && laenge(k) >= 4 && laenge(b) - laenge(k) <= 1);
+  function bekannt(t) {
+    const f = falten(t);
+    if (KAT.has(f) || KAT.has(f.replace(/n+$/, '')) || KAT.has(f.replace(/e+$/, '')) || FUELL.has(f)) return true;
+    const ff = Array.from(f);
+    for (let i = 3; i < ff.length - 2; i++) {
+      const a = ff.slice(0, i).join(''), b = ff.slice(i).join('');
+      if ((KAT.has(a) || FUELL.has(a) || (a.endsWith('s') && KAT.has(a.slice(0, -1)))) &&
+          (KAT.has(b) || KAT.has(b.replace(/n+$/, '')) || FUELL.has(b) || bekanntTeil(b))) return true;
+    }
+    return false;
+  }
+  function unbekannt(text) {
+    const aus = [];
+    for (const w of ((text || '').match(/[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]*/g) || []))
+      for (const t of w.split('-')) if (laenge(t) >= 3 && !bekannt(t)) aus.push(t);
+    return aus;
+  }
+  const NRF = /^(\d{1,3}|[A-Z]\d{1,2})(–\d{1,3})?$/, SICHF = /^(|[BCDKZ] \d{1,3}(,\d)? A|FI .*|\d+ A( gG)?|NH.*|D\d+.*)$/;
+  function zweifel(z) {
+    const g = [];
+    if (!NRF.test(z.nr || '')) g.push('nr');
+    if (unbekannt(z.bez).length || unbekannt(z.ort).length) g.push('wort');
+    if (!SICHF.test(z.sich || '')) g.push('sich');
+    if (!(z.bez || '').trim()) g.push('leer');
+    return g;
+  }
+
+  /* ---------- nachsuche4.py (N4) ---------- */
+  const NR4 = new RegExp(`^${NW}{0,1}(\\d{1,2})(\\s*[/\\-–,.]\\s*\\d{1,2})*${NW}{0,1}$`, 'u');
+  const KL = /^(\d{1,2}(?:\s?[-–/]\s?\d{1,2})*)(\s*[|\]!/]?\s*)([A-Za-zÄÖÜäöüß][-A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß].*)$/u;
+  const zahlen2 = t => ((t || '').match(/\d{1,2}/g) || []).map(Number);
+  function teilen(L) {
+    const aus = [];
+    for (const w of L) {
+      const m = KL.exec(w.t);
+      if (m && laenge(w.t) > 2) {
+        const L1 = laenge(m[1]), L2 = L1 + laenge(m[2]), N = laenge(w.t);
+        aus.push(Object.assign({}, w, { t: m[1], b: w.b * (L1 + 0.3) / N }));
+        aus.push(Object.assign({}, w, { t: m[3], x: w.x + w.b * L2 / N, b: w.b * (N - L2) / N }));
+      } else aus.push(Object.assign({}, w));
+    }
+    return aus;
+  }
+  function nachsuche(r, py) {
+    r = kopie(r); const W = r.woerter, neu = [], quellen = [];
+    const Eh = (r.erk || []).map(w => ({ t: w.t, c: w.c !== undefined ? w.c : 1, x: w.x, y: w.y, b: w.b, h: w.h }));
+    if (Eh.length) quellen.push([teilen(Eh), false]);
+    if (py) quellen.push([teilen(py.woerter), true]);
+    if (W.length) {
+      const hm = median(W.map(w => w.h));
+      const samnr = W.filter(w => NR4.test(w.t));
+      if (samnr.length >= 3) {
+        const ys = samnr.map(w => w.y), xs = samnr.map(w => w.x), med = median(xs);
+        const sel = xs.map(x => Math.abs(x - med) < 4 * hm);
+        let kx = [0, med];
+        if (sel.filter(Boolean).length >= 3) {
+          const yy = ys.filter((_, i) => sel[i]), xx = xs.filter((_, i) => sel[i]), k = yy.length;
+          const my = yy.reduce((p, v) => p + v, 0) / k, mx = xx.reduce((p, v) => p + v, 0) / k;
+          let sxy = 0, syy = 0; for (let i = 0; i < k; i++) { sxy += (yy[i] - my) * (xx[i] - mx); syy += (yy[i] - my) ** 2; }
+          const st = syy > 0 ? sxy / syy : 0; kx = [st, mx - st * my];
+        }
+        const vorhanden = new Set(samnr.flatMap(w => zahlen2(w.t)));
+        const xr = Math.max(...W.map(w => w.x + w.b)) + hm;
+        for (const [p, tr] of quellen) {
+          let M = [[1, 0, 0], [0, 1, 0]], sk = 1;
+          if (tr) { M = ausrichten(p, W); if (!M) continue; sk = Math.hypot(M[0][0], M[1][0]); }
+          const P = p.map(w => {
+            const [cx, cy] = anwenden(M, w.x + w.b / 2, w.y + w.h / 2), bw = w.b * sk, bh = w.h * sk;
+            return { t: w.t, c: w.c !== undefined ? w.c : 1, x: cx - bw / 2, y: cy - bh / 2, b: bw, h: bh, z: -1, s: -1, my: cy };
+          });
+          for (const q of P.slice().sort((a, b) => a.y - b.y)) {
+            if (!NR4.test(q.t) || Math.abs(q.x - (kx[0] * q.y + kx[1])) > 1.5 * hm) continue;
+            const zs = zahlen2(q.t);
+            if (!zs.length || zs.some(z => vorhanden.has(z)) || Math.max(...zs) > Math.max(...vorhanden) + 12) continue;
+            const alle = W.concat(neu);
+            if (alle.some(v => Math.abs((v.y + v.h / 2) - q.my) < 0.5 * hm && Math.abs(v.x - q.x) < 2 * hm)) continue;
+            for (const v of P.filter(v => Math.abs(v.my - q.my) < 0.5 * hm && v.x < xr && v.x >= q.x - hm)) {
+              const v2 = { t: v.t, c: v.c, x: v.x, y: v.y, b: v.b, h: v.h, z: v.z, s: v.s };
+              if (!W.concat(neu).some(u => Math.abs(u.x - v2.x) < hm && Math.abs(u.y - v2.y) < 0.5 * hm)) neu.push(v2);
+            }
+            for (const z of zs) vorhanden.add(z);
+          }
+        }
+      }
+    }
+    r.woerter = W.concat(neu); r.nachsuche = neu.length;
+    return r;
+  }
+
+  /* ---------- erkdazu.py --nur-tabelle (W1) ---------- */
+  function erkdazu(r) {
+    r = kopie(r); const W = r.woerter, Eh = r.erk || [];
+    let y0, y1;
+    if (W.length) {
+      const hs = W.map(w => w.h).sort((p, q) => p - q), hm = hs[W.length >> 1];
+      y0 = Math.min(...W.map(w => w.y)) - 3 * hm; y1 = Math.max(...W.map(w => w.y + w.h)) + 3 * hm;
+    }
+    const ueber = (a, b) => {
+      const ix = Math.max(0, Math.min(a.x + a.b, b.x + b.b) - Math.max(a.x, b.x)), iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+      return ix * iy > 0.3 * Math.min(a.b * a.h, b.b * b.h);
+    };
+    const neu = [];
+    for (const e of Eh) {
+      if (W.some(w => ueber(e, w))) continue;
+      if (W.length && !(y0 <= e.y && e.y <= y1)) continue;
+      neu.push({ t: e.t, c: e.c, x: e.x, y: e.y, b: e.b, h: e.h, z: -1, s: -1 });
+    }
+    r.woerter = W.concat(neu);
+    return r;
+  }
+
+  /* ---------- zweitmeinung.py (Z1) ---------- */
+  /* py.holen (zweitlesung.js, opt.spaet): Zweitmeinung eines Wortes erst bei Bedarf rechnen → dann asynchron */
+  function zweitmeinung(r, py) {
+    if (py && py.holen) return zweitmeinungSpaet(r, py);
+    r = kopie(r); const W = r.woerter;
+    if (!py) return r;
+    const p = py.woerter, M = ausrichten(p, W);
+    if (!M) return r;
+    const hm = median(W.map(w => w.h));
+    const P = p.map(q => { const [cx, cy] = anwenden(M, q.x + q.b / 2, q.y + q.h / 2); return [cx, cy, q]; });
+    for (const w of W) {
+      if (!unbekannt(w.t).length) continue;
+      const wx = w.x + w.b / 2, wy = w.y + w.h / 2;
+      let best = null, bk = Infinity;
+      for (const e of P) { const k = Math.abs(e[0] - wx) + 3 * Math.abs(e[1] - wy); if (k < bk) { bk = k; best = e; } }
+      if (!best || Math.abs(best[1] - wy) > 0.6 * hm || Math.abs(best[0] - wx) > Math.max(w.b, 2 * hm)) continue;
+      const t2 = best[2].t2 || '';
+      if (!t2 || unbekannt(t2).length || (best[2].c2 || 0) < 0.8) continue;
+      if (/^\s*\d/.test(t2) && !/^\s*\d/.test(w.t)) continue;
+      if (laenge(n(t2)) < 0.8 * laenge(n(w.t))) continue;
+      if (ratio(n(w.t), n(t2)) < 0.5) continue;
+      w.t = t2; w.zweit = true;
+    }
+    return r;
+  }
+
+  async function zweitmeinungSpaet(r, py) {
+    r = kopie(r); const W = r.woerter, p = py.woerter, M = ausrichten(p, W);
+    if (!M) return r;
+    const hm = median(W.map(w => w.h));
+    const P = p.map(q => { const [cx, cy] = anwenden(M, q.x + q.b / 2, q.y + q.h / 2); return [cx, cy, q]; });
+    for (const w of W) {
+      if (!unbekannt(w.t).length) continue;
+      const wx = w.x + w.b / 2, wy = w.y + w.h / 2;
+      let best = null, bk = Infinity;
+      for (const e of P) { const k = Math.abs(e[0] - wx) + 3 * Math.abs(e[1] - wy); if (k < bk) { bk = k; best = e; } }
+      if (!best || Math.abs(best[1] - wy) > 0.6 * hm || Math.abs(best[0] - wx) > Math.max(w.b, 2 * hm)) continue;
+      await py.holen(best[2]);
+      const t2 = best[2].t2 || '';
+      if (!t2 || unbekannt(t2).length || (best[2].c2 || 0) < 0.8) continue;
+      if (/^\s*\d/.test(t2) && !/^\s*\d/.test(w.t)) continue;
+      if (laenge(n(t2)) < 0.8 * laenge(n(w.t))) continue;
+      if (ratio(n(w.t), n(t2)) < 0.5) continue;
+      w.t = t2; w.zweit = true;
+    }
+    return r;
+  }
+
+  /* ---------- geraderichten.py (R1, R1_AB = 1,5°) ---------- */
+  function geraderichten(r, ab = 1.5) {
+    r = kopie(r); const W = r.woerter, zs = new Map();
+    for (const w of W) { const z = w.z === undefined ? -1 : w.z; if (z !== null && z >= 0) { if (!zs.has(z)) zs.set(z, []); zs.get(z).push(w); } }
+    const sl = [];
+    for (const ws of zs.values()) for (let i = 0; i < ws.length; i++) for (let j = i + 1; j < ws.length; j++) {
+      const a = ws[i], b = ws[j], dx = (b.x + b.b / 2) - (a.x + a.b / 2);
+      if (Math.abs(dx) > 200) sl.push(((b.y + b.h / 2) - (a.y + a.h / 2)) / dx);
+    }
+    let m = sl.length >= 3 ? median(sl) : 0.0;
+    if (Math.abs(Math.atan(m) * 180 / Math.PI) < ab) m = 0.0;
+    const cx = r.w / 2;
+    for (const w of W) w.y = w.y - m * ((w.x + w.b / 2) - cx);
+    r.restschraege = m;
+    return r;
+  }
+
+  /* N4 → W1 → Z1 → R1 */
+  const vorbereiten = (roh, py) => {
+    const z = zweitmeinung(erkdazu(nachsuche(roh, py)), py);
+    return z && typeof z.then === 'function' ? z.then(x => geraderichten(x)) : geraderichten(z);
+  };
+
+  const SLMVorstufen = { aehnlich, nachsuche, erkdazu, zweitmeinung, geraderichten, vorbereiten, unbekannt, zweifel };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SLMVorstufen;
+  else wurzel.SLMVorstufen = SLMVorstufen;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>/* kette.js */
+/* SLM-Kette 8b im Browser (16.12.2026, Werkstatt): Gegenstück zu den Python-Werkzeugen in werkzeuge/slm/.
+   Jeder Teil ist eine Übertragung ohne Änderung der Regeln; die Gleichheit prüft werkzeuge/slm/js/kette-probe.js
+   gegen die Python-Ausgaben. Läuft als <script> (globalThis.SLMKette) und unter Node (module.exports).
+   Noch nicht in SAM eingebaut (nur mit Jeans Freigabe). */
+(function (wurzel) {
+  'use strict';
+  const FELDER = ['bez', 'ort', 'sich'];
+  const istLeer = s => !(s || '').trim();
+
+  /* ---------------- hebel.py ---------------- */
+  function zahlenBereich(nr) {
+    const n = ((nr || '').match(/\d+/g) || []).map(Number);
+    if (!n.length) return null;
+    return n[n.length - 1] >= n[0] ? [n[0], n[n.length - 1]] : [n[0], n[0]];
+  }
+  const leerZ = z => FELDER.every(f => istLeer(z[f]));
+
+  function folge(zl, hm) {
+    zl = zl.map(z => Object.assign({}, z));
+    let i = 1;
+    while (i < zl.length) {
+      const z = zl[i], o = zl[i - 1], unten = i + 1 < zl.length ? zl[i + 1] : null;
+      if (istLeer(z.nr) && !leerZ(z) && !istLeer(o.nr) && !leerZ(o) && z.y - o.y < 1.6 * hm &&
+          (unten === null || (!istLeer(unten.nr) && !leerZ(unten)))) {
+        for (const f of ['bez', 'ort']) if (!istLeer(z[f])) o[f] = !istLeer(o[f]) ? o[f] + ' / ' + z[f] : z[f];
+        if (!istLeer(z.sich) && istLeer(o.sich)) o.sich = z.sich;
+        zl.splice(i, 1); continue;
+      }
+      i++;
+    }
+    return zl;
+  }
+
+  function luecke(zl, breit = 3) {
+    zl = zl.map(z => Object.assign({}, z));
+    const mit = []; zl.forEach((z, i) => { if (zahlenBereich(z.nr)) mit.push(i); });
+    for (let k = 0; k + 1 < mit.length; k++) {
+      const p = mit[k], q = mit[k + 1];
+      const n = zahlenBereich(zl[p].nr)[1], m = zahlenBereich(zl[q].nr)[0];
+      if (m - n < 2 || q - p !== 2 || leerZ(zl[p + 1])) continue;
+      const z = zl[p + 1], zz = zahlenBereich(z.nr);
+      if (zz && n < zz[0] && zz[0] <= zz[1] && zz[1] < m) continue;
+      const a = n + 1, b = m - 1;
+      if (b - a + 1 > breit) continue;
+      z.nr = a === b ? String(a) : `${a}–${b}`;
+    }
+    return zl;
+  }
+
+  /* ---------------- nachordnen.py (nachordnen) ---------------- */
+  const zahlListe = t => ((t || '').match(/\d+/g) || []).map(Number);
+  const leerN = z => !(z.bez || z.ort || z.sich);
+  function nachordnen(zeilen) {
+    const z = zeilen.map(r => Object.assign({}, r));
+    const aus = []; let i = 0;
+    while (i < z.length) {
+      const r = z[i];
+      if (!r.nr && !leerN(r)) {
+        const vorn = [];
+        while (aus.length && aus[aus.length - 1].nr && leerN(aus[aus.length - 1])) vorn.unshift(aus.pop());
+        let hinten = [], j = i + 1;
+        while (j < z.length && z[j].nr && leerN(z[j])) { hinten.push(z[j]); j++; }
+        if (vorn.length && hinten.length > vorn.length) { hinten = hinten.slice(0, vorn.length); j = i + 1 + hinten.length; }
+        const teile = vorn.concat(hinten);
+        if (teile.length) {
+          const a = zahlListe(teile[0].nr), b = zahlListe(teile[teile.length - 1].nr);
+          if (a.length && b.length) r.nr = a[0] === b[b.length - 1] ? String(a[0]) : `${a[0]}–${b[b.length - 1]}`;
+          else r.nr = teile[0].nr;
+          aus.push(r); i = j; continue;
+        }
+      }
+      aus.push(r); i++;
+    }
+    return aus;
+  }
+
+  /* ---------------- vorhersagen.py (Modell + Hebel + Nachordnen) ---------------- */
+  async function vorhersagen(SLM, modell, roh) {
+    const tok = SLM.teilwoerter(roh);
+    if (!tok.length) return [];
+    const r = await modell.deuten(roh);
+    const n = tok.length, K = SLM.SPALTEN.length;
+    const zeilen = SLM.zeilenDecodieren(r.tok, SLM.argmax(r.roh.spalte, n, K), SLM.argmax(r.roh.zeiger, n, n));
+    const hm = tok.map(t => t.h).sort((a, b) => a - b)[Math.floor(n / 2)];
+    return nachordnen(luecke(folge(zeilen, hm)).map(z => ({ nr: z.nr, bez: z.bez, ort: z.ort, sich: z.sich })));
+  }
+
+  /* ---------------- sicherheit.py: kleinste Modellsicherheit je Zeile (vor der Endstufe) ---------------- */
+  function softmaxMax(daten, i, k) {
+    let m = -Infinity; for (let j = 0; j < k; j++) m = Math.max(m, daten[i * k + j]);
+    let s = 0; for (let j = 0; j < k; j++) s += Math.exp(daten[i * k + j] - m);
+    return 1 / s;
+  }
+  function sicherheit(SLM, r) {
+    const tok = r.tok, n = tok.length, K = SLM.SPALTEN.length;
+    if (!n) return [];
+    const sp = SLM.argmax(r.roh.spalte, n, K), zg = SLM.argmax(r.roh.zeiger, n, n);
+    const anker = i => { const ges = new Set(); while (zg[i] !== i && !ges.has(i)) { ges.add(i); i = zg[i]; } return i; };
+    const gr = new Map();
+    for (let i = 0; i < n; i++) { if (SLM.SPALTEN[sp[i]] === 'andere') continue; const a = anker(i); if (!gr.has(a)) gr.set(a, []); gr.get(a).push(i); }
+    const zeilen = [];
+    for (const ids of gr.values()) zeilen.push({
+      nr: ids.filter(i => SLM.SPALTEN[sp[i]] === 'nr').map(i => tok[i].t).join(' '),
+      y: ids.reduce((p, i) => p + tok[i].y, 0) / ids.length,
+      ks: Math.min(...ids.map(i => softmaxMax(r.roh.spalte, i, K))), kg: Math.min(...ids.map(i => softmaxMax(r.roh.zeiger, i, n))),
+      kc: Math.min(...ids.map(i => Number(tok[i].c)))
+    });
+    return zeilen.sort((a, b) => a.y - b.y);
+  }
+
+  /* ---------------- eine Lesung: Vorstufen → Modell → Hebel/Nachordnen → Endstufe-4 ---------------- */
+  async function einzel(SLM, modell, roh, py, V, E) {
+    const r1 = await V.vorbereiten(roh, py), tok = SLM.teilwoerter(r1);
+    if (!tok.length) return { zeilen: E.endstufe([]), kon: [] };
+    const r = await modell.deuten(r1), n = tok.length, K = SLM.SPALTEN.length;
+    const zl = SLM.zeilenDecodieren(r.tok, SLM.argmax(r.roh.spalte, n, K), SLM.argmax(r.roh.zeiger, n, n));
+    const hm = tok.map(t => t.h).sort((a, b) => a - b)[Math.floor(n / 2)];
+    const zeilen = nachordnen(luecke(folge(zl, hm)).map(z => ({ nr: z.nr, bez: z.bez, ort: z.ort, sich: z.sich })));
+    return { zeilen: E.endstufe(zeilen), kon: sicherheit(SLM, r) };
+  }
+
+  /* ---------------- auswahl.py: Lesung mit der höchsten Güte ---------------- */
+  const nums = s => ((s || '').match(/\d+/g) || []).map(Number);
+  function guete(zeilen) {
+    const gut = zeilen.filter(z => nums(z.nr).length && (z.bez || '').trim());
+    let bes = [];
+    for (const z of gut) { const k = nums(z.nr); if (k.length >= 2 && k[k.length - 1] - k[0] < 20) { for (let x = k[0]; x <= k[k.length - 1]; x++) bes.push(x); } else bes.push(k[0]); }
+    if (!bes.length) return 0;
+    const u = new Set(bes).size;
+    return gut.length - 0.5 * ((Math.max(...bes) - Math.min(...bes) + 1) - u) - (bes.length - u);
+  }
+  function auswahl(listen) {
+    let bi = 0, bg = -Infinity;
+    listen.forEach((L, i) => { const g = guete(L); if (g > bg) { bg = g; bi = i; } });
+    return listen[bi];
+  }
+
+  /* ---------------- mehrheitn.py: je Nummer die häufigste Fassung ---------------- */
+  const glatt = s => (s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const glattZ = z => FELDER.map(k => glatt(z[k])).join('\u0000');
+  function mehrheit(listen) {
+    const ds = listen.map(L => { const d = new Map(); for (const z of L) d.set(z.nr, z); return d; });
+    const nrs = [...ds[0].keys()].concat(...ds.slice(1).map(d => [...d.keys()].filter(nr => !ds[0].has(nr))));
+    const seen = new Set(), neu = [];
+    for (const nr of nrs) {
+      if (seen.has(nr)) continue; seen.add(nr);
+      const haben = ds.filter(d => d.has(nr)).map(d => d.get(nr));
+      if (!ds[0].has(nr) && haben.length * 2 <= ds.length) continue;
+      const c = new Map(); for (const z of haben) c.set(glattZ(z), (c.get(glattZ(z)) || 0) + 1);
+      const best = Math.max(...c.values()), kand = haben.filter(z => c.get(glattZ(z)) === best);
+      neu.push(ds[0].has(nr) && c.get(glattZ(ds[0].get(nr))) === best ? ds[0].get(nr) : kand[0]);
+    }
+    return neu;
+  }
+
+  /* ---------------- Markierung (markiert.py): Wortprüfung, S < 0,4, G < 0,6, Widerspruch; Blatt ab 40 % ---------------- */
+  function markieren(ist, kon, andere, V) {
+    const zahl = s => { const m = (s || '').match(/\d+/); return m ? parseInt(m[0], 10) : null; };
+    const kz = new Map(); for (const z of kon) { const q = zahl(z.nr); if (!kz.has(q)) kz.set(q, []); kz.get(q).push(z); }
+    const FF = [['bez', 'ort', 'sich'], ['bez', 'ort'], ['bez', 'ort', 'sich']];   // Lesung small: Absicherung nur Schreibweise
+    const L = [], felder = {};
+    /* (v0.62, Prüfstand) Absicherung erwartet, wenn die meisten Zeilen eine tragen – fehlt sie, wird das Feld markiert
+       (wie SAMs „Absicherung fehlt“; Geräte ohne eigene Absicherung ausgenommen) */
+    const mitText = ist.filter(z => z.bez || z.ort || z.sich), mitSich = mitText.filter(z => (z.sich || '').trim()).length;
+    const sichErwartet = mitSich >= Math.max(2, mitText.length * 0.6);
+    const OHNE_SICH = /Relais|Stromsto|Trafo|Hauptschalter|Überspannung|Steuer|FI-Schutz|Fehlerstrom|Reserve/i;
+    ist.forEach((z, i) => {
+      if (!(z.bez || z.ort || z.sich)) return;
+      const ks = kz.get(zahl(z.nr)) || [];
+      /* (v0.62) je Feld, wofür die App ein Feld umrandet: Wortprüfung, Form, Widerspruch der Lesungen; unsichere
+         Modellzuordnung (S, G) betrifft Bezeichnung und Ort. Die Markierung der Zeile selbst bleibt wie gemessen. */
+      const f = { nr: false, bez: false, ort: false, sich: false }, zw = V.zweifel(z);
+      if (zw.includes('nr')) f.nr = true;
+      if (zw.includes('sich')) f.sich = true;
+      if (zw.includes('leer')) f.bez = true;
+      if (zw.includes('wort')) { if (V.unbekannt(z.bez).length) f.bez = true; if (V.unbekannt(z.ort).length) f.ort = true; }
+      const sg = (ks.length ? Math.min(...ks.map(x => x.ks)) : 0) < 0.4 || (ks.length ? Math.min(...ks.map(x => x.kg)) : 0) < 0.6;
+      if (sg) { f.bez = true; if (z.ort) f.ort = true; }
+      let m = zw.length > 0 || sg;
+      if (!(typeof process !== 'undefined' && process.env && process.env.ES_NEU !== undefined && !process.env.ES_NEU.includes('sich')) && sichErwartet && !(z.sich || '').trim() && !OHNE_SICH.test(z.bez || '')) { m = true; f.sich = true; }
+      andere.forEach((B, j) => {
+        const gg = B.filter(y => y.nr === z.nr);
+        if (!gg.length) { m = true; f.nr = true; f.bez = true; return; }
+        for (const k of FF[j]) if (glatt(gg[0][k]) !== glatt(z[k])) { m = true; f[k] = true; }
+      });
+      L.push([i, m]); felder[i] = f;
+    });
+    const ganz = L.length > 0 && L.filter(x => x[1]).length / L.length >= 0.4;
+    const markiert = L.filter(x => x[1] || ganz).map(x => x[0]);
+    for (const i of markiert) { const f = felder[i]; if (!f.nr && !f.bez && !f.ort && !f.sich) f.bez = true; }
+    for (const [i, m] of L) if (!m && !ganz) felder[i] = { nr: false, bez: false, ort: false, sich: false };
+    return { ganz, markiert, felder };
+  }
+
+  /* ---------------- Kette 8b für ein Blatt ----------------
+     lesungen: {a, b, small, z} (roh je Lesung, mit erk), py: Zweitlesung (oder null). Ergebnis: Zeilen + Markierung. */
+  async function blatt(SLM, modell, lesungen, py, V, E) {
+    const e = {};
+    for (const k of ['a', 'b', 'small', 'z']) e[k] = await einzel(SLM, modell, lesungen[k], py, V, E);
+    const zeilen = mehrheit([auswahl([e.a.zeilen, e.b.zeilen]), e.small.zeilen, e.z.zeilen]);
+    return Object.assign({ zeilen, lesungen: e }, markieren(zeilen, e.a.kon, [e.a.zeilen, e.small.zeilen, e.z.zeilen], V));
+  }
+
+  const SLMKette = { folge, luecke, nachordnen, vorhersagen, sicherheit, einzel, guete, auswahl, mehrheit, markieren, blatt, _zahlenBereich: zahlenBereich };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SLMKette;
+  else wurzel.SLMKette = SLMKette;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>/* zweitlesung.js */
+/* Zweitlesung im Browser (16.12.2026, Werkstatt): Übertragung von py_ocr.py + roh_py.py (Lesung „py“ der Kette 8b) ohne OpenCV.
+   Neigung aus der Wahrscheinlichkeitskarte (kleinstes umschließendes Rechteck je Fleck), gerade drehen ab 0,7° (bikubisch,
+   weißer Rand), Textkästen bei langer Seite 3200 (verbundene Flecken, DB-Aufweitung), lesen mit PP-OCRv6 tiny (t, c) und
+   small (t2, c2). Ergebnis im Maß „lange Seite 2000“ wie SAMs Ganzbild. Läuft mit onnxruntime-web (Browser) und -node.
+   bild: {breite, hoehe, daten: RGBA-Bytes (ImageData.data)}. */
+(function (wurzel) {
+  'use strict';
+  const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+
+  /* cv2.resize INTER_LINEAR (Pixelmitten), Ergebnis als Bytes wie cv2 (gerundet) */
+  function verkleinern(b, nw, nh) {
+    const { breite: w, hoehe: h, daten: d } = b, aus = new Uint8ClampedArray(nw * nh * 4);
+    const sx = w / nw, sy = h / nh;
+    const xs = new Int32Array(nw * 2), fx = new Float32Array(nw);
+    for (let x = 0; x < nw; x++) {
+      let f = (x + 0.5) * sx - 0.5, x0 = Math.floor(f); f -= x0;
+      if (x0 < 0) { x0 = 0; f = 0; }
+      if (x0 >= w - 1) { x0 = w - 1; f = 0; }
+      xs[2 * x] = x0; xs[2 * x + 1] = Math.min(x0 + 1, w - 1); fx[x] = f;
+    }
+    for (let y = 0; y < nh; y++) {
+      let g = (y + 0.5) * sy - 0.5, y0 = Math.floor(g); g -= y0;
+      if (y0 < 0) { y0 = 0; g = 0; }
+      if (y0 >= h - 1) { y0 = h - 1; g = 0; }
+      const y1 = Math.min(y0 + 1, h - 1), r0 = y0 * w * 4, r1 = y1 * w * 4, o = y * nw * 4;
+      for (let x = 0; x < nw; x++) {
+        const a = xs[2 * x] * 4, c = xs[2 * x + 1] * 4, f = fx[x];
+        for (let k = 0; k < 3; k++) {
+          const top = d[r0 + a + k] * (1 - f) + d[r0 + c + k] * f, bot = d[r1 + a + k] * (1 - f) + d[r1 + c + k] * f;
+          aus[o + 4 * x + k] = Math.round(top * (1 - g) + bot * g);
+        }
+        aus[o + 4 * x + 3] = 255;
+      }
+    }
+    return { breite: nw, hoehe: nh, daten: aus };
+  }
+  function ausschnitt(b, x0, y0, x1, y1) {
+    const w = x1 - x0, h = y1 - y0, aus = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) aus.set(b.daten.subarray(((y0 + y) * b.breite + x0) * 4, ((y0 + y) * b.breite + x1) * 4), y * w * 4);
+    return { breite: w, hoehe: h, daten: aus };
+  }
+  /* cv2.warpAffine(getRotationMatrix2D(Mitte, grad, 1), INTER_CUBIC, Rand weiß) */
+  function drehen(b, grad, kubisch = true) {
+    const { breite: w, hoehe: h, daten: d } = b, aus = new Uint8ClampedArray(w * h * 4);
+    if (!kubisch) return drehenLinear(b, grad);
+    const t = grad * Math.PI / 180, al = Math.cos(t), be = Math.sin(t), cx = w / 2, cy = h / 2;
+    const M = [[al, be, (1 - al) * cx - be * cy], [-be, al, be * cx + (1 - al) * cy]];
+    const det = M[0][0] * M[1][1] - M[0][1] * M[1][0];
+    const I = [[M[1][1] / det, -M[0][1] / det], [-M[1][0] / det, M[0][0] / det]];
+    const ib = [-(I[0][0] * M[0][2] + I[0][1] * M[1][2]), -(I[1][0] * M[0][2] + I[1][1] * M[1][2])];
+    const A = -0.75, kern = s => { const z = Math.abs(s); return z <= 1 ? ((A + 2) * z - (A + 3)) * z * z + 1 : z < 2 ? ((A * z - 5 * A) * z + 8 * A) * z - 4 * A : 0; };
+    const wx = new Float64Array(4), wy = new Float64Array(4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const sx = I[0][0] * x + I[0][1] * y + ib[0], sy = I[1][0] * x + I[1][1] * y + ib[1];
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, o = (y * w + x) * 4;
+      for (let k = 0; k < 4; k++) { wx[k] = kern(fx - (k - 1)); wy[k] = kern(fy - (k - 1)); }
+      for (let c = 0; c < 3; c++) {
+        let s = 0;
+        for (let j = 0; j < 4; j++) {
+          const yy = y0 - 1 + j; let r = 0;
+          for (let i = 0; i < 4; i++) { const xx = x0 - 1 + i; r += wx[i] * (xx < 0 || yy < 0 || xx >= w || yy >= h ? 255 : d[(yy * w + xx) * 4 + c]); }
+          s += wy[j] * r;
+        }
+        aus[o + c] = Math.round(s);
+      }
+      aus[o + 3] = 255;
+    }
+    return { breite: w, hoehe: h, daten: aus };
+  }
+
+  /* bilinear: viermal schneller als bikubisch und gleich gut (16.12.2026: M32 353/395, neu 45/50; bikubisch 352, 45) – Standard */
+  function drehenLinear(b, grad) {
+    const { breite: w, hoehe: h, daten: d } = b, aus = new Uint8ClampedArray(w * h * 4);
+    const t = grad * Math.PI / 180, al = Math.cos(t), be = Math.sin(t), cx = w / 2, cy = h / 2;
+    for (let y = 0; y < h; y++) {
+      let sx = al * (0 - cx) - be * (y - cy) + cx, sy = be * (0 - cx) + al * (y - cy) + cy;
+      for (let x = 0; x < w; x++, sx += al, sy += be) {
+        const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0, o = (y * w + x) * 4;
+        const in00 = x0 >= 0 && y0 >= 0 && x0 < w && y0 < h, in10 = x0 + 1 >= 0 && y0 >= 0 && x0 + 1 < w && y0 < h;
+        const in01 = x0 >= 0 && y0 + 1 >= 0 && x0 < w && y0 + 1 < h, in11 = x0 + 1 >= 0 && y0 + 1 >= 0 && x0 + 1 < w && y0 + 1 < h;
+        const i00 = (y0 * w + x0) * 4, i10 = i00 + 4, i01 = i00 + w * 4, i11 = i01 + 4;
+        for (let c = 0; c < 3; c++) {
+          const a = in00 ? d[i00 + c] : 255, bb = in10 ? d[i10 + c] : 255, cc = in01 ? d[i01 + c] : 255, dd = in11 ? d[i11 + c] : 255;
+          aus[o + c] = Math.round((a * (1 - fx) + bb * fx) * (1 - fy) + (cc * (1 - fx) + dd * fx) * fy);
+        }
+        aus[o + 3] = 255;
+      }
+    }
+    return { breite: w, hoehe: h, daten: aus };
+  }
+
+  /* Wahrscheinlichkeitskarte der Erkennung bei langer Seite `lang` */
+  async function karte(ort, det, b, lang) {
+    const f = lang / Math.max(b.hoehe, b.breite);
+    const nh = Math.max(32, Math.round(b.hoehe * f / 32) * 32), nw = Math.max(32, Math.round(b.breite * f / 32) * 32);
+    const k = verkleinern(b, nw, nh), x = new Float32Array(3 * nw * nh), n = nw * nh;
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[c * n + i] = (k.daten[i * 4 + c] / 255 - MEAN[c]) / STD[c];
+    const r = await det.run({ [det.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, nh, nw]) });
+    return { p: r[det.outputNames[0]].data, nw, nh };
+  }
+  /* verbundene Flecken (8er-Nachbarschaft), Reihenfolge wie cv2 (erster Punkt zeilenweise) */
+  function flecken(p, nw, nh, schwelle) {
+    const lab = new Int32Array(nw * nh), aus = [], stapel = [];
+    for (let i = 0; i < nw * nh; i++) {
+      if (lab[i] || !(p[i] > schwelle)) continue;
+      const id = aus.length + 1, f = { x0: nw, y0: nh, x1: -1, y1: -1, pkt: [], summe: 0 };
+      lab[i] = id; stapel.push(i);
+      while (stapel.length) {
+        const j = stapel.pop(), x = j % nw, y = (j - x) / nw;
+        f.pkt.push(j); f.summe += p[j];
+        if (x < f.x0) f.x0 = x; if (x > f.x1) f.x1 = x; if (y < f.y0) f.y0 = y; if (y > f.y1) f.y1 = y;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= nw || yy >= nh) continue;
+          const q = yy * nw + xx;
+          if (!lab[q] && p[q] > schwelle) { lab[q] = id; stapel.push(q); }
+        }
+      }
+      aus.push(f);
+    }
+    return aus;
+  }
+  /* kleinstes umschließendes Rechteck (Hülle + drehende Seiten): Länge, Breite, Richtung der langen Seite in Grad */
+  function rechteck(pkt, nw) {
+    const P = pkt.map(j => [j % nw, Math.floor(j / nw)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const kreuz = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const u = [], o = [];
+    for (const q of P) { while (u.length >= 2 && kreuz(u[u.length - 2], u[u.length - 1], q) <= 0) u.pop(); u.push(q); }
+    for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; while (o.length >= 2 && kreuz(o[o.length - 2], o[o.length - 1], q) <= 0) o.pop(); o.push(q); }
+    const H = u.slice(0, -1).concat(o.slice(0, -1));
+    if (H.length < 2) return { a: 0, b: 0, winkel: 0 };
+    let best = null;
+    for (let i = 0; i < H.length; i++) {
+      const p0 = H[i], p1 = H[(i + 1) % H.length], dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy);
+      if (!L) continue;
+      const ux = dx / L, uy = dy / L;
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const q of H) { const s = q[0] * ux + q[1] * uy, t = -q[0] * uy + q[1] * ux; a0 = Math.min(a0, s); a1 = Math.max(a1, s); b0 = Math.min(b0, t); b1 = Math.max(b1, t); }
+      const fl = (a1 - a0) * (b1 - b0);
+      if (!best || fl < best.fl) best = { fl, a: a1 - a0, b: b1 - b0, ux, uy };
+    }
+    if (!best) return { a: 0, b: 0, winkel: 0 };
+    let dx = best.ux, dy = best.uy, lang = best.a, kurz = best.b;
+    if (best.b > best.a) { dx = -best.uy; dy = best.ux; lang = best.b; kurz = best.a; }
+    let w = Math.atan2(dy, dx) * 180 / Math.PI;
+    while (w > 45) w -= 90; while (w < -45) w += 90;   // wie py_ocr: in (−45°, 45°]
+    return { lang, kurz, winkel: w };
+  }
+  async function neigung(ort, det, b) {
+    const { p, nw, nh } = await karte(ort, det, b, 1280), wk = [];
+    for (const f of flecken(p, nw, nh, 0.3)) {
+      const r = rechteck(f.pkt, nw);
+      if (r.lang < 25 || r.lang < 3 * r.kurz) continue;
+      for (let i = 0; i < Math.trunc(r.lang); i++) wk.push(r.winkel);
+    }
+    if (!wk.length) return 0;
+    wk.sort((a, b) => a - b); const k = wk.length;
+    return k % 2 ? wk[k >> 1] : (wk[k / 2 - 1] + wk[k / 2]) / 2;
+  }
+  async function finden(ort, det, b, lang = 3200) {
+    const { p, nw, nh } = await karte(ort, det, b, lang), sx = b.breite / nw, sy = b.hoehe / nh, aus = [];
+    for (const f of flecken(p, nw, nh, 0.3)) {
+      if (f.pkt.length < 6) continue;
+      const sc = f.summe / f.pkt.length;
+      if (sc < 0.5) continue;
+      const bw = f.x1 - f.x0 + 1, bh = f.y1 - f.y0 + 1, d = bw * bh * 1.6 / (2 * (bw + bh));
+      aus.push([(f.x0 - d) * sx, (f.y0 - d) * sy, (f.x0 + bw + d) * sx, (f.y0 + bh + d) * sy, sc]);
+    }
+    return aus;
+  }
+  async function erkennen(ort, rec, zeichen, b, x0, y0, x1, y1) {
+    const c = ausschnitt(b, x0, y0, x1, y1), H = 48, W = Math.max(16, Math.min(1600, Math.trunc(c.breite * H / c.hoehe)));
+    const k = verkleinern(c, W, H), n = W * H, x = new Float32Array(3 * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) x[j * n + i] = (k.daten[i * 4 + j] / 255 - 0.5) / 0.5;
+    const r = await rec.run({ [rec.inputNames[0]]: new ort.Tensor('float32', x, [1, 3, H, W]) });
+    const o = r[rec.outputNames[0]], [, T, K] = o.dims, d = o.data;
+    const t = [], ps = []; let last = 0;
+    for (let s = 0; s < T; s++) {
+      let bi = 0, bw = -Infinity;
+      for (let j = 0; j < K; j++) if (d[s * K + j] > bw) { bw = d[s * K + j]; bi = j; }
+      if (bi !== last && bi !== 0) { t.push(bi < zeichen.length ? zeichen[bi] : ''); ps.push(bw); }
+      last = bi;
+    }
+    return [t.join('').trim(), ps.length ? ps.reduce((p, v) => p + v, 0) / ps.length : 0];
+  }
+  const rundePy = v => { const r = Math.round(v); return (Math.abs(v % 1) === 0.5 && r % 2) ? r - 1 : r; };   // round() wie Python
+  const zeichenListe = txt => txt.split('\n').map(l => l.replace(/\r$/, '')).filter((l, i, a) => i < a.length - 1 || l !== '').concat([' ']);
+
+  /* Hauptaufruf: modelle = {det, rec, rec2} (InferenceSession), zeichen = {rec: [...], rec2: [...]} (zeichenListe) */
+  async function lesen(ort, modelle, zeichen, bild, lang = 3200, opt = {}) {
+    const g = await neigung(ort, modelle.det, bild);
+    const b = Math.abs(g) >= 0.7 ? drehen(bild, g, opt.kubisch === true) : bild;
+    const ws = [];
+    for (const [x0f, y0f, x1f, y1f] of await finden(ort, modelle.det, b, opt.lang || lang)) {
+      const x0 = Math.max(0, Math.trunc(x0f)), y0 = Math.max(0, Math.trunc(y0f)), x1 = Math.min(b.breite, Math.trunc(x1f)), y1 = Math.min(b.hoehe, Math.trunc(y1f));
+      if (x1 - x0 < 4 || y1 - y0 < 4) continue;
+      const [t, c] = await erkennen(ort, modelle.rec, zeichen.rec, b, x0, y0, x1, y1);
+      if (!t) continue;
+      const w = { t, c, x: x0, y: y0, b: x1 - x0, h: y1 - y0 };
+      if (!opt.spaet) [w.t2, w.c2] = await erkennen(ort, modelle.rec2, zeichen.rec2, b, x0, y0, x1, y1);
+      ws.push(w);
+    }
+    const s = 2000 / Math.max(b.hoehe, b.breite), r3 = v => rundePy(v * 1000) / 1000, kasten = new Map();
+    const woerter = ws.map(x => {
+      const q = { t: x.t, c: r3(x.c), t2: x.t2, c2: x.c2 === undefined ? undefined : r3(x.c2), x: rundePy(x.x * s), y: rundePy(x.y * s), b: rundePy(x.b * s), h: rundePy(x.h * s), z: -1, s: -1 };
+      if (opt.spaet) { delete q.t2; delete q.c2; kasten.set(q, x); }
+      return q;
+    });
+    const aus = { w: rundePy(b.breite * s), h: rundePy(b.hoehe * s), winkel: g, woerter, sam: [] };
+    /* (16.12.2026) opt.spaet: Zweitmeinung (small) erst, wenn Z1 sie für ein Wort braucht – spart ≈ 1,3 s je Blatt, gleiches Ergebnis */
+    if (opt.spaet) aus.holen = async q => {
+      if (q.t2 === undefined) { const x = kasten.get(q); const [t2, c2] = await erkennen(ort, modelle.rec2, zeichen.rec2, b, x.x, x.y, x.x + x.b, x.y + x.h); q.t2 = t2; q.c2 = r3(c2); }
+      return q;
+    };
+    return aus;
+  }
+
+  const SLMZweitlesung = { lesen, neigung, finden, drehen, verkleinern, zeichenListe, _rechteck: rechteck };
+  if (typeof module !== 'undefined' && module.exports) module.exports = SLMZweitlesung;
+  else wurzel.SLMZweitlesung = SLMZweitlesung;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<!-- SLM-KETTE-ENDE -->
 <script type="module">
 'use strict';
 
@@ -1138,7 +2607,7 @@ const MODELLE = {
   latin: {name:'v5 lateinisch',  konstante:'V5_LATIN_MOBILE_MODEL'}
 };
 
-const VERSION = 'v0.61 · 16.10.2026';
+const VERSION = 'v0.62 · 16.12.2026';
 
 /* ==================== Schrittliste ==================== */
 
@@ -3026,6 +4495,12 @@ async function bildAnnehmen(datei, dateiname, melde){
     setze('foto','schlecht', err.message, jetzt()-t0);
     return false;
   }
+  /* v0.62: SLM-Kette statt Mehrfachlesung (Jean 16.12.2026: ganze Kette) */
+  if(ketteAn()){
+    try{ await ketteLesen(melde); }
+    catch(err){ letzteKette = null; mehrfachMelden('SLM-Kette: abgebrochen – ' + (err && err.message ? err.message : err)); }
+    return true;
+  }
   await lauf();
   if(document.getElementById('optMehrfach').checked){
     try{ await mehrfachLesen(melde); }
@@ -3254,6 +4729,171 @@ async function mehrfachLesen(melde){
     ziel.appendChild(pre);
   }
 }
+
+/* ==================== SLM-Kette (v0.62) ====================
+
+   Jean 16.12.2026: die ganze Kette aus der Werkstatt (docs/umbau/SLM-EINBAU.md, Zweig claude/slm-ziel) ersetzt die
+   Mehrfachlesung. Gemessen an denselben Fotos wie v0.61: neue Blätter 45 statt 23 von 50 Zeilen, Abwandlungen 84 statt
+   69 %, unbemerkte Fehler auf den Prüfblättern 0,6 je 100 Zeilen. Ablauf (alles auf dem Gerät, nichts geht hinaus):
+   1. Lesung a: Zuschnitt (einmal für alle), Erkennung tiny, ohne Zellen und Nachlese – dazu die Wörter der Erkennung (erk);
+   2. Lesung z: dieselbe Lesung weiter mit der Zellenlesung (keine zweite Tabellensuche);
+   3. Lesung b: nur wenn die Lesung des ganzen Fotos weniger als 25 Wörter fand – Zuschnitt aus 2×2 Kacheln; sonst = a;
+   4. Lesung small: dasselbe Arbeitsbild, Erkennung mit dem großen Modell (PP-OCRv6 small);
+   5. Zweitlesung des ganzen Fotos (eigene Kastensuche bei 3200 Punkten, gerade gedreht);
+   6. je Lesung Nachsuche, Zweitmeinung, Geraderichten, Lesemodell (SLM), Endstufe; Auswahl(a, b), Mehrheit mit small und z;
+   7. Markierung: Wortprüfung, Modellsicherheit, Widerspruch der Lesungen; ab 40 % markierter Zeilen das ganze Blatt.
+   Die Rechenteile stehen unverändert im Block „SLM-Kette (eingebettet)“ oben (Quelle werkzeuge/slm-kette/, eingesetzt mit
+   werkzeuge/kette-einbetten.mjs) und sind dort Zeile für Zeile gegen die Python-Fassung geprüft. */
+const KETTE_MODELLE = 'https://huggingface.co/snowfluke/ppu-paddle-ocr-models/resolve/main';
+const KETTE_SLM = 'werkzeuge/slm-kette/o1s6gm.onnx';
+let letzteKette = null, ketteM = null, ketteKlein = null;
+const EINBETTUNG = new URLSearchParams(location.search).has('einbettung') && window.parent !== window;
+const ketteAn = () => { const e = document.getElementById('optKette'); return !e || e.checked || EINBETTUNG; };
+
+/* Ernte → Rohwörter je Zelle (wie werkzeuge/zuschnitt-probe.mjs): fertiger Text je Zelle samt Lage, Zeile, Spalte;
+   Höhe aus dem Raster bzw. Zeilenabstand. Dazu die Wörter der Erkennung im selben Maß. */
+function ketteRoh(e, erk){
+  let roh = null;
+  if(e && e.zellen){
+    const ys = e.zellen.filter(c => c.spalte === 0).map(c => c.y).sort((p, q) => p - q);
+    const d = ys.slice(1).map((y, i) => y - ys[i]).filter(v => v > 5).sort((p, q) => p - q);
+    const hz = e.raster ? (e.raster.hoeheOben + e.raster.hoeheUnten) / 2 : (d.length ? d[d.length >> 1] : 40);
+    const h = Math.max(8, Math.round(0.7 * hz));
+    roh = {w: e.quelle.breite, h: e.quelle.hoehe, winkel: e.quelle.schraeglage || 0,
+      woerter: e.zellen.filter(c => c.roh && c.x0 !== null && c.x1 !== null).map(c => ({t: c.roh, c: (c.sicherheit || 0) / 100,
+        x: c.x0, y: Math.round(c.y - h / 2), b: Math.max(1, c.x1 - c.x0), h, z: c.zeile === null || c.zeile === undefined ? -1 : c.zeile, s: c.spalte}))};
+    if(erk){
+      const fx = e.quelle.breite / erk.w, fy = e.quelle.hoehe / erk.h;
+      roh.erk = erk.woerter.map(w => ({t: w.t, c: w.c, l: w.l, x: Math.round(w.x * fx), y: Math.round(w.y * fy),
+        b: Math.max(1, Math.round(w.b * fx)), h: Math.max(1, Math.round(w.h * fy))}));
+    }
+  }
+  if(!roh && erk) roh = {w: erk.w, h: erk.h, winkel: 0, woerter: [], ohneErnte: true, erk: erk.woerter.map(w => ({t: w.t, c: w.c, l: w.l, x: w.x, y: w.y, b: w.b, h: w.h}))};
+  return roh || {w: 1, h: 1, winkel: 0, woerter: []};
+}
+
+/* Modelle der Kette: Kastensuche und Erkennung tiny (wie SAM), Erkennung small, Lesemodell – einmal geladen */
+async function ketteModelleLaden(){
+  if(ketteM) return ketteM;
+  const ort = await import('onnxruntime-web');
+  /* Kastensuche und Erkennung wie SAM selbst: auf dem iPhone mit Grafikeinheit (WebGPU), sonst WASM; das Lesemodell immer
+     WASM (genau so gegen Python geprüft) */
+  const o = {executionProviders: ['wasm']}, T = Modul.V6_TINY_MODEL;
+  let eps = ['wasm']; try{ if(Modul.getDefaultWebExecutionProviders) eps = await Modul.getDefaultWebExecutionProviders(); }catch(e){}
+  const og = {executionProviders: eps};
+  const text = async u => { const r = await fetch(u); if(!r.ok) throw new Error('nicht geladen: ' + u); return r.text(); };
+  const zweit = {det: await ort.InferenceSession.create(T.detection, og), rec: await ort.InferenceSession.create(T.recognition, og),
+                 rec2: await ort.InferenceSession.create(KETTE_MODELLE + '/recognition/ort/PP-OCRv6_small_rec.ort', og)};
+  const zeichen = {rec: SLMZweitlesung.zeichenListe(await text(T.charactersDictionary)),
+                   rec2: SLMZweitlesung.zeichenListe(await text(KETTE_MODELLE + '/recognition/ppocrv6_dict.txt'))};
+  const slm = await SLM.laden(ort, KETTE_SLM, o);
+  ketteM = {ort, zweit, zeichen, slm};
+  return ketteM;
+}
+/* Erkennung mit dem großen Modell (small) für Lesung small – Kastensuche bleibt tiny */
+async function ketteKleinDienst(){
+  if(ketteKlein) return ketteKlein;
+  ketteKlein = new Sdk({ recognition:{ mainThreadYieldMs: 24 }, debugging:{ verbose:false },
+    model: { detection: Modul.V6_TINY_MODEL.detection, recognition: KETTE_MODELLE + '/recognition/ort/PP-OCRv6_small_rec.ort',
+             charactersDictionary: KETTE_MODELLE + '/recognition/ppocrv6_dict.txt' } });
+  await ketteKlein.initialize();
+  return ketteKlein;
+}
+
+async function ketteLesen(melde){
+  const t0 = jetzt(), zeiten = [], roh = {};
+  const opt = id => document.getElementById(id);
+  const merkOpt = {zellen: opt('optZellen').checked, nachlese: opt('optNachlese').checked};
+  const schritt = (name, t) => zeiten.push(name + ' ' + ((jetzt() - t) / 1000).toFixed(1) + ' s');
+  let tL = jetzt(), a = null, aReihen = [];
+  /* 1–2: Lesung a und daraus z */
+  if(melde) melde('Lesung 1 von 4');
+  opt('optZellen').checked = true; opt('optNachlese').checked = false;
+  try{
+    await lauf({nachHaupt: async function(x){ a = x; roh.a = ketteRoh(letzteErnte, letzteErk); aReihen = (letzteReihen || []).slice();
+      schritt('a', tL); tL = jetzt(); if(melde) melde('Lesung 2 von 4'); }});
+  } finally { opt('optZellen').checked = merkOpt.zellen; opt('optNachlese').checked = merkOpt.nachlese; }
+  if(!a){ mehrfachMelden('SLM-Kette: keine Lesung möglich'); letzteKette = null; return; }
+  roh.z = ketteRoh(letzteErnte, letzteErk); schritt('z (Zellen)', tL);
+  const kachelNoetig = letzteKachelNoetig;
+  /* Anzeige und Bildstreifen bleiben die der Lesung a/z (wie bei der Mehrfachlesung) */
+  const merk = {quelle, quelleOriginal, letzteArbeit, laufZaehler, letzteAusgabe, letzteSchrift, letzteErnte, letzteEntzerrung, letzterZuschnitt,
+                letzterNummernBericht, letzterZellenBericht, letzterAbgleich};
+  const dom = ['tabelle', 'rohtexte', 'ernteKopf', 'ernteTabelle'].map(id => { const e = document.getElementById(id); return e ? [e, e.innerHTML] : null; }).filter(Boolean);
+  const soll = aktuellesSoll; aktuellesSoll = null;
+  opt('optZellen').checked = false; opt('optNachlese').checked = false;
+  try{
+    /* 3: Lesung b nur, wenn das ganze Foto zu wenig Wörter hergab */
+    tL = jetzt();
+    if(kachelNoetig){
+      if(melde) melde('Lesung 3 von 4');
+      await lauf({kachel: true});
+      roh.b = letzteKachelGenommen ? ketteRoh(letzteErnte, letzteErk) : roh.a;
+      schritt('b (Kacheln' + (letzteKachelGenommen ? '' : ', nicht genommen') + ')', tL);
+    } else roh.b = roh.a;
+    /* 4: Lesung small auf demselben Arbeitsbild */
+    tL = jetzt(); if(melde) melde('Lesung 4 von 4 (großes Modell)');
+    const tiny = dienst;
+    try{
+      dienst = await ketteKleinDienst(); schwelleNachruesten();
+      await lauf({vorgabe: a});
+      roh.small = ketteRoh(letzteErnte, letzteErk);
+    } finally { dienst = tiny; schwelleNachruesten(); }
+    schritt('small', tL);
+  } finally {
+    opt('optZellen').checked = merkOpt.zellen; opt('optNachlese').checked = merkOpt.nachlese;
+    letzteArbeit = merk.letzteArbeit; laufZaehler = merk.laufZaehler;
+    quelle = merk.quelle; quelleOriginal = merk.quelleOriginal; letzteSchrift = merk.letzteSchrift; letzteErnte = merk.letzteErnte;
+    letzteEntzerrung = merk.letzteEntzerrung; letzterZuschnitt = merk.letzterZuschnitt;
+    letzterNummernBericht = merk.letzterNummernBericht; letzterZellenBericht = merk.letzterZellenBericht;
+    dom.forEach(([e, h]) => { e.innerHTML = h; });
+    aktuellesSoll = soll;
+  }
+  /* 5: Zweitlesung des ganzen Fotos */
+  tL = jetzt(); if(melde) melde('Zweitlesung');
+  const M = await ketteModelleLaden();
+  const o = quelleOriginal, bild = {breite: o.width, hoehe: o.height, daten: o.getContext('2d').getImageData(0, 0, o.width, o.height).data};
+  const py = await SLMZweitlesung.lesen(M.ort, M.zweit, M.zeichen, bild, 3200, {spaet: true});
+  schritt('Zweitlesung', tL);
+  /* 6–7: Kette */
+  tL = jetzt(); if(melde) melde('Auswerten');
+  const e = await SLMKette.blatt(SLM, M.slm, roh, py, SLMVorstufen, SLMEndstufe);
+  schritt('Kette', tL);
+  /* Zeilen für Tafel, Abgleich und App; Bildstreifen aus der Lage derselben Nummer in Lesung a */
+  const nrA = t => { const m = /\d+/.exec(t || ''); return m ? +m[0] : null; };
+  const lage = new Map();
+  aReihen.forEach(r => { const b = bildVon.get(r), n = nrA(r.nr); if(b && n !== null && !lage.has(n)) lage.set(n, b); });
+  letzteReihen = e.zeilen.map((z, i) => {
+    const r = {nr: z.nr || '', bez: z.bez || '', ort: z.ort || '', sich: z.sich || '',
+               zweifel: Object.assign({nr: false, bez: false, ort: false, sich: false}, e.felder[i] || {})};
+    const b = lage.get(nrA(z.nr)); if(b) bildVon.set(r, b);
+    return r;
+  });
+  const pyOhne = Object.assign({}, py); delete pyOhne.holen;
+  letzteKette = {roh, py: pyOhne, zeilen: e.zeilen, markiert: e.markiert, ganz: e.ganz, felder: e.felder, zeiten};
+  letzteAusgabe = merk.letzteAusgabe;
+  if(aktuellesSoll){
+    const alt = merk.letzterAbgleich;
+    letzterAbgleich = abgleichen(aktuellesSoll, letzteReihen);
+    const neuText = abgleichText(letzterAbgleich), altText = alt ? abgleichText(alt) : null;
+    if(altText && letzteAusgabe.indexOf(altText) >= 0) letzteAusgabe = letzteAusgabe.replace(altText, neuText);
+    else letzteAusgabe = letzteAusgabe.replace('\n\n--- Rohtext ---\n', '\n\n' + neuText + '\n\n--- Rohtext ---\n');
+    const box = document.querySelector('#tabelle pre.abgleich');
+    if(box){
+      box.textContent = neuText.replace('--- Abgleich mit der Musterlösung ---\n', '');
+      box.className = 'abgleich' + (letzterAbgleich.richtig === letzterAbgleich.zeilen && !letzterAbgleich.zuviel.length ? ' gut' : '');
+    }
+  }
+  const zwText = r => ['nr', 'bez', 'ort', 'sich'].filter(k => r.zweifel[k]).join(',');
+  const tabText = '--- SLM-Kette ---\n' + letzteReihen.map(r => r.nr + ' | ' + (r.bez || '—') + ' | ' + (r.ort || '—') + (r.sich ? ' | ' + r.sich : '') +
+    (zwText(r) ? '  (bernstein: ' + zwText(r) + ')' : '')).join('\n');
+  letzteAusgabe = letzteAusgabe.replace('\n\n--- Messwerte, Raster und Ernte ---\n', '\n\n' + tabText + '\n\n--- Messwerte, Raster und Ernte ---\n');
+  mehrfachMelden('SLM-Kette: ' + letzteReihen.length + ' Zeilen, ' + e.markiert.length + ' markiert' + (e.ganz ? ' (ganzes Blatt unsicher)' : '') +
+    '; Zweitlesung ' + py.woerter.length + ' Wörter, Neigung ' + py.winkel.toFixed(2) + '°; ' + zeiten.join(', ') + ', zusammen ' + ((jetzt() - t0) / 1000).toFixed(1) + ' s');
+  const ziel = document.getElementById('tabelle');
+  if(ziel){ const pre = document.createElement('pre'); pre.textContent = tabText; ziel.appendChild(pre); }
+}
+
 function mehrfachMelden(zeile){
   /* jede Stufe meldet sich im Bericht, Abschnitt Messwerte */
   const marke = '\n--- Messwerte, Raster und Ernte ---\n';
@@ -3276,11 +4916,43 @@ document.getElementById('nochmal').addEventListener('click', lauf);
    Beschriftung nur ein Drittel des Fotos ein, blieben ihr nach dem
    Verkleinern auf 2000 Punkte sonst nur rund 670. Füllt sie das Bild schon
    weitgehend (die bisherigen Lernblätter), bleibt alles, wie es war. */
-async function beschriftungSuchen(ganz, original){
+/* v0.62 (SLM-Kette): Wörter der Zuschnitt-Lesung im Maß des ganzen Fotos – für die Spaltenerweiterung */
+let letzteZWoerter = null, letzteKachelNoetig = false, letzteKachelGenommen = false, letzteErk = null;
+const zWort = w => ({t: w.text, x: Math.round(w.bbox.x0), y: Math.round(w.bbox.y0), b: Math.max(1, Math.round(w.bbox.x1 - w.bbox.x0)),
+                     h: Math.max(1, Math.round(w.bbox.y1 - w.bbox.y0)), c: Math.round(w.confidence) / 100});
+async function beschriftungSuchen(ganz, original, opt){
+  const z = await beschriftungKern(ganz, original, opt || {});
+  return spalteErweitern(z, ganz, original);
+}
+async function beschriftungKern(ganz, original, opt){
   const t0 = jetzt();
+  letzteZWoerter = null; letzteKachelNoetig = false; letzteKachelGenommen = false;
   if(!original) return {text: 'kein Original vorhanden'};
   const erg = await dienst.recognize(ganz, { noCache: true });
-  const woerter = holeWoerter(erg).filter(w => w.confidence >= 40);
+  let woerter = holeWoerter(erg);
+  letzteZWoerter = woerter.map(zWort);
+  woerter = woerter.filter(w => w.confidence >= 40);
+  /* v0.62 (SLM-Kette, Lesung b): auf unscharfen/dunklen Fotos fand die Lesung des ganzen Fotos (2000 px) kaum Wörter
+     („nur 1 Beschriftungswörter gefunden“, IMG_6784 unscharf) und schnitt nicht zu. Weniger als 25 Wörter mit mindestens
+     3 Buchstaben → das Original zusätzlich in 2×2 Kacheln (15 % Überlappung) lesen und die größere Wortliste nehmen.
+     Nur in der zweiten Zuschnitt-Lesung der Kette (opt.kachel); die erste bleibt ohne. */
+  letzteKachelNoetig = woerter.filter(w => (w.text.match(/[A-Za-zÄÖÜäöüß]/g) || []).length >= 3).length < 25;
+  if(opt.kachel && letzteKachelNoetig){
+    const fo = ganz.width / original.width, W0 = original.width, H0 = original.height, extra = [];
+    for(const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]){
+      const kx = Math.round(i * W0 * 0.425), ky = Math.round(j * H0 * 0.425), kw = Math.round(W0 * 0.575), kh = Math.round(H0 * 0.575);
+      const oc = document.createElement('canvas'); oc.width = kw; oc.height = kh; oc.getContext('2d').drawImage(original, kx, ky, kw, kh, 0, 0, kw, kh);
+      const e2 = await dienst.recognize(oc, { noCache: true });
+      for(const w of holeWoerter(e2).filter(w => w.confidence >= 40)){
+        const b = {x0: (w.bbox.x0 + kx) * fo, y0: (w.bbox.y0 + ky) * fo, x1: (w.bbox.x1 + kx) * fo, y1: (w.bbox.y1 + ky) * fo};
+        if(!extra.some(v => v.text === w.text && Math.abs(v.bbox.x0 - b.x0) < 10 && Math.abs(v.bbox.y0 - b.y0) < 10)) extra.push(Object.assign({}, w, {bbox: b}));
+      }
+    }
+    if(extra.length > woerter.length){
+      woerter = extra; letzteKachelGenommen = true;
+      letzteZWoerter = woerter.map(w => ({t: w.text, x: w.bbox.x0, y: w.bbox.y0, b: w.bbox.x1 - w.bbox.x0, h: w.bbox.y1 - w.bbox.y0, c: w.confidence / 100}));
+    }
+  }
   letzteSchrift = {px: null, woerter: woerter.length};
   if(woerter.length < 5) return {text: 'zu wenige Wörter im Foto (' + woerter.length + ') – kein Zuschnitt'};
   const hoehen = woerter.map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b);
@@ -3392,7 +5064,10 @@ async function beschriftungSuchen(ganz, original){
     if(mx < (r.x0 + r.x1)/2) geraeteLinks += n; else geraeteRechts += n;
     geraeteWoerter.push(saeubern(w.text));
   });
-  if(geraeteLinks + geraeteRechts < 3)
+  /* v0.62 (SLM-Kette): ohne Aufdrucke trotzdem zuschneiden, wenn der Rahmen samt Rand höchstens die Hälfte des Fotos einnimmt –
+     auf dunklen/unscharfen Fotos las SAM die winzigen Aufdrucke nicht, schnitt nicht zu und las das ganze Foto zu klein
+     (IMG_6552, IMG_6674, IMG_7120 in Abwandlungen). Die Absicherungsspalte holt jetzt spalteErweitern. */
+  if(geraeteLinks + geraeteRechts < 3 && (r.x1 - r.x0 + 5*h)*(r.y1 - r.y0 + 5*h) > ZUSCHNITT_OHNE_GERAET*ganz.width*ganz.height)
     return {text: 'keine Geräteaufdrucke neben der Beschriftung (' + (geraeteLinks + geraeteRechts) + ') – kein Verteiler im Bild, kein Zuschnitt' + (geraeteWoerter.length ? ' (Aufdrucke: ' + geraeteWoerter.join(', ') + ')' : '') + ', ' + Math.round(jetzt() - t0) + ' ms'};
   /* zur Seite der Geräte höchstens 30 % der Gruppenbreite: auf der schupa-
      Karte kroch der Rahmen Runde um Runde über die Geräte daneben; zur
@@ -3419,6 +5094,44 @@ async function beschriftungSuchen(ganz, original){
           ' aus dem Original (vorher ' + Math.round((r.x1 - r.x0)) + ' Punkte breit), Gruppen ' + gruppenText + ', ' + Math.round(jetzt() - t0) + ' ms'};
 }
 
+const ZUSCHNITT_OHNE_GERAET = 0.5;
+/* v0.62 (SLM-Kette, Werkstatt 05.12.2026 „spalte“): Spalte neben dem Rahmen mitnehmen. Auf IMG_6784/IMG_7120 stand die
+   Absicherung („Automat B16“) als eigene Spalte 0–2,5 Worthöhen rechts neben dem Rahmen, genau auf Zeilenhöhe der
+   Beschriftung – der Zuschnitt nahm seitlich nur Wörter bis 1,5 Worthöhen. Seitlich weiter, solange mindestens 3 Wörter der
+   Zuschnitt-Lesung in einem Streifen von höchstens 4 Worthöhen neben dem Rahmen liegen, innerhalb seiner Höhe und je höchstens
+   eine halbe Worthöhe von einer Beschriftungszeile entfernt (Geräte daneben liegen weiter weg und nicht auf den Zeilen). */
+function spalteErweitern(z, ganz, original){
+  if(!z || !z.canvas || !z.rahmen || !letzteZWoerter || !original) return z;
+  const ws = letzteZWoerter; if(ws.length < 5) return z;
+  const hs = ws.map(w => w.h).sort((a, b) => a - b), h = hs[hs.length >> 1] || 20;
+  let r = Object.assign({}, z.rahmen); const r0 = Object.assign({}, r);
+  const mitte = w => [w.x + w.b / 2, w.y + w.h / 2];
+  const zeilen = ws.filter(w => { const [mx, my] = mitte(w); return mx >= r.x0 && mx <= r.x1 && my >= r.y0 && my <= r.y1; }).map(w => mitte(w)[1]);
+  if(zeilen.length < 3) return z;
+  const aufZeile = my => zeilen.some(y => Math.abs(y - my) <= 0.5 * h);
+  for(let runde = 0; runde < 10; runde++){
+    let neu = false;
+    for(const seite of ['rechts', 'links']){
+      const k = ws.filter(w => { const [mx, my] = mitte(w);
+        if(my < r.y0 || my > r.y1 || !aufZeile(my)) return false;
+        return seite === 'rechts' ? (mx > r.x1 && w.x - r.x1 <= 4 * h) : (mx < r.x0 && r.x0 - (w.x + w.b) <= 4 * h); });
+      if(k.length < 3) continue;
+      if(seite === 'rechts') r.x1 = Math.min(ganz.width, Math.max(r.x1, ...k.map(w => w.x + w.b)) + h);
+      else r.x0 = Math.max(0, Math.min(r.x0, ...k.map(w => w.x)) - h);
+      neu = true;
+    }
+    if(!neu) break;
+  }
+  if(r.x0 === r0.x0 && r.x1 === r0.x1) return z;
+  const links = Math.round(r0.x0 - r.x0), rechts = Math.round(r.x1 - r0.x1);
+  const fo = original.width / ganz.width;
+  const ox = Math.round(r.x0 * fo), oy = Math.round(r.y0 * fo), ow = Math.round((r.x1 - r.x0) * fo), oh = Math.round((r.y1 - r.y0) * fo);
+  const kk = Math.min(1, 2000 / ow), c = document.createElement('canvas');
+  c.width = Math.round(ow * kk); c.height = Math.round(oh * kk);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(original, ox, oy, ow, oh, 0, 0, c.width, c.height);
+  return Object.assign({}, z, {canvas: c, rahmen: r, text: z.text + ' – Spalte daneben mitgenommen (links ' + links + ', rechts ' + rechts + ' Punkte)'});
+}
+
 /* v0.53 (Jean, 03.10.2026: warnen, wenn die Beschreibung im Foto zu klein
    ist): Grenze aus den Lernblättern - Fernaufnahmen (IMG_7795, IMG_5256,
    IMG_6536 ...) liegen darunter, gut gelesene darüber */
@@ -3430,8 +5143,13 @@ function schriftText(){
   return letzteSchrift.px + ' Punkte Wort-Höhe im Original (' + letzteSchrift.beschriftung + ' Beschriftungswörter von ' + letzteSchrift.woerter + ')' +
          (schriftKlein() ? ' – SEHR KLEIN: Ergebnis unsicher, näher heran und neu fotografieren' : '');
 }
-async function lauf(){
-  if(!quelle || !dienst) return;
+/* v0.62 (SLM-Kette): lauf(opt) – opt.kachel: Zuschnitt mit Kacheln (Lesung b); opt.vorgabe: Zuschnitt, Arbeitsbild
+   und Winkel einer früheren Lesung übernehmen statt neu suchen (Lesung small – gemeinsame Tabellensuche); opt.nachHaupt:
+   wird nach der Erkennung samt Notlesung aufgerufen, vor Zellen und Nachlese (dort greift die Kette Lesung a ab).
+   Ohne opt wie bisher. Gibt Zuschnitt, Arbeitsbild und Winkel zurück. */
+async function lauf(opt){
+  opt = opt || {};
+  if(!quelle || !dienst) return null;
   letzteErnte = null;
   letzteReihen = null;
   letzterAbgleich = null;
@@ -3442,9 +5160,11 @@ async function lauf(){
      ausgeschnitten und alles Weitere läuft nur auf ihr */
   let quelleLauf = quelle;
   letzterZuschnitt = null; letzteSchrift = null;
-  if(document.getElementById('optZuschnitt').checked){
+  if(opt.vorgabe){
+    letzterZuschnitt = opt.vorgabe.zuschnitt; letzteSchrift = opt.vorgabe.schrift;
+  } else if(document.getElementById('optZuschnitt').checked){
     try{
-      const z = await beschriftungSuchen(quelle, quelleOriginal);
+      const z = await beschriftungSuchen(quelle, quelleOriginal, {kachel: !!opt.kachel});
       letzterZuschnitt = z;
       if(z.canvas) quelleLauf = z.canvas;
     }catch(err){ letzterZuschnitt = {text: 'abgebrochen – ' + err.message}; }
@@ -3458,7 +5178,9 @@ async function lauf(){
   letzterZellenBericht = null;
   teilungErlaubt = false;
   kaestenGeteilt = [];
-  if(document.getElementById('optEntzerren').checked){
+  if(opt.vorgabe){
+    arbeit = opt.vorgabe.arbeit; winkel = opt.vorgabe.winkel; letzteEntzerrung = opt.vorgabe.entzerrung;
+  } else if(document.getElementById('optEntzerren').checked){
     const tE = jetzt();
     let vp = null, gefunden = 0;
     try{
@@ -3529,6 +5251,8 @@ async function lauf(){
     const tL = jetzt();
     const erg = await dienst.recognize(arbeit, { noCache: true });
     const leseDauer = jetzt() - tL;
+    /* v0.62 (SLM-Kette): Wörter der Hauptlesung, wie die Erkennung sie liefert (vor dem Zellenbau), im Maß des Arbeitsbilds */
+    if(!notlesung){ try{ letzteErk = {w: arbeit.width, h: arbeit.height, woerter: holeWoerter(erg).map(w => Object.assign(zWort(w), {l: w.zeile}))}; }catch(e){ letzteErk = null; } }
     let info = null, fehler = null;
     try{ info = verarbeite(erg, arbeit, winkel, leseDauer, null); }catch(err){ fehler = err; }
 
@@ -3597,6 +5321,8 @@ async function lauf(){
   const erg = lesung.erg, leseDauer = lesung.leseDauer;
   let info = lesung.info;
   setze('nach', lesung.fehler && !info ? 'schlecht' : 'gut', lesung.fehler && !info ? lesung.fehler.message : '');
+  const ergebnisLauf = {arbeit, winkel, zuschnitt: letzterZuschnitt, entzerrung: letzteEntzerrung, schrift: letzteSchrift};
+  if(opt.nachHaupt) await opt.nachHaupt(ergebnisLauf);
 
   /* v0.30: jede beschriebene Zelle einzeln lesen */
   if(document.getElementById('optZellen').checked && info && info.geometrie){
@@ -3651,6 +5377,7 @@ async function lauf(){
     setze('nachlese','gut', zweifel.length ? 'abgeschaltet' : 'nichts zu tun');
   }
   document.getElementById('nochmal').disabled = false;
+  return ergebnisLauf;
 }
 
 /* ==================== Nachlese ====================
@@ -4462,7 +6189,9 @@ function holeWoerter(erg){
          Steckdosen (15-20)" (Hofmann, 4-Raum-Wohnung). Eine Gerätekennung
          ("Q1 FI-Schalter") hier abzutrennen, kostete dem Wohnungsverteiler am
          Rechner seine Q1-Zeile - dort greift die Regel in baueTabelle. */
-      const kl = /^(\d{1,2}(?:\s?[-–]\s?\d{1,2})?)(\s*[|\]!\/]?\s*)([A-Za-zÄÖÜäöüß]{2}[-A-Za-zÄÖÜäöüß].*)$/.exec(text);
+      /* v0.62 (SLM-Kette, NEU_HUFELAND): auch „1E-Herd“ – ein Buchstabe, dann Strich oder Buchstabe, dann ein
+         Buchstabe; vorher verlangte die Regel zwei Buchstaben, 1–3 galten nicht als Nummern, Zeilen 1–8 gingen verloren */
+      const kl = /^(\d{1,2}(?:\s?[-–]\s?\d{1,2})?)(\s*[|\]!\/]?\s*)([A-Za-zÄÖÜäöüß][-A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß].*)$/.exec(text);
       if(kl){
         const xs = x0 + br*(kl[1].length + 0.3)/text.length, xt = x0 + br*(kl[1].length + kl[2].length)/text.length;
         const gemeinsam = {confidence: (w.confidence !== undefined ? w.confidence : 1) * 100, zeile: zi, behalten: true,
@@ -7345,6 +9074,7 @@ if(new URLSearchParams(location.search).has('einbettung') && window.parent !== w
         const ok = await bildAnnehmen(d.bild, 'sam', s => antwort({stand: s}));   // v0.56: Zweite/Dritte Lesung
         const mitBild = (letzteReihen || []).map(r => Object.assign({}, r, {bild: zeilenBild(r)}));   // v0.61
         antwort({fertig:true, ok: !!ok && !!letzteReihen, reihen: mitBild, bericht: letzteAusgabe || '',
+                 unsicher: !!(letzteKette && letzteKette.ganz),   // v0.62: ganzes Blatt unsicher (≥ 40 % markiert)
                  schrift: letzteSchrift, schriftKlein: schriftKlein()});   // v0.53: Warnung in der App
       }catch(err){
         antwort({fertig:true, ok:false, fehler: (err && err.message) ? err.message : String(err)});

@@ -879,6 +879,12 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   gelber Streifen `#skKlein` (Kamera der App, nur beim Verteiler; Tipp → `SK.art='beschreibung'`), `#snKlein`
   (Zwischenseite → `samFoto('beschreibung')`), Karte `#samKleinSam` in der SAM-Ansicht. Anlass: SLM-Versuch H – die
   Größenprüfung trennt die schwachen Probefotos (Liste klein an der Tür), die Warnung kam aber erst in der Übernahmeliste.
+- **SLM-Kette (v1.322, Jean 17.12.2026: übernehmen):** `sam.html` = Werkstatt v0.62 (Zweig `claude/sam-v062-kette`):
+  Lesungen a/b/small/z, Zweitlesung des ganzen Fotos, Lesemodell `werkzeuge/slm-kette/o1s6gm.onnx` (hier im öffentlichen
+  Repository, Jean einverstanden; nur Gewichte, keine Blätter), small-Erkennung von Hugging Face wie SAMs übrige Modelle.
+  Antwort wie bisher, dazu `unsicher` (≥ 40 % markiert) → `P.samLesung.unsicher` → gelbe Karte `#samUnsicher` in der
+  Übernahmeliste (nicht neben `#samKlein`). Prüfstand gegen v0.61: Hauptzahl 6 = 6, still 1,2 statt 1,6 je 100. Test:
+  `page.route` für Hugging Face/esm.sh/jsdelivr auf `sam-werkstatt/werkzeuge/lib` (aus der Sitzung nicht erreichbar).
 - Kamera (v1.157): zwischen den Fotos das Video nur `visibility:hidden`, nie
   `hidden` – iOS behielt sonst die alte, kleine Größe für das zweite Foto.
 

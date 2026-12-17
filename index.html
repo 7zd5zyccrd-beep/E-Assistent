@@ -10,6 +10,14 @@
   seine eigene Kennung (pruefassistent-projekt-v1) und dreht sich nicht mit.
 
   ÄNDERUNGEN
+  v1.322 17.12.2026 SAM v0.62 (Jean: uebernehmen): die Beschreibung wird jetzt mit der neuen Lesekette gelesen –
+                    mehrere Lesungen des Fotos, eine zweite Lesung des ganzen Blatts und das eigene Lesemodell,
+                    alles auf dem Geraet, nichts verlaesst das iPhone. Auf den Probefotos 359 statt 343 von 395
+                    Zeilen ganz richtig, auf schwierigen Fotos (schief, dunkel, unscharf) weniger unbemerkte Fehler.
+                    Unsichere Felder sind wie bisher bernsteinfarben. Neu: ist sich SAM bei vielen Zeilen unsicher,
+                    steht in der Uebernahmeliste die gelbe Karte „Ganzes Blatt unsicher“ – dann auch die nicht
+                    markierten Zeilen vergleichen. Das Lesen dauert laenger als bisher; beim ersten Mal laedt die
+                    App zusaetzlich ein groesseres Erkennungsmodell (rund 21 MB) und das Lesemodell (3,6 MB).
   v1.321 16.12.2026 SAM (Jean: Fotos der Kollegen kommen per Messenger; nur echte, abgeschlossene Pruefungen sollen
                     in die Werkstatt): „Aus Fotos oder Dateien“ steht jetzt immer neben „Foto aufnehmen“; beide
                     Fotos lassen sich auf einmal waehlen (Vorschau mit „Tauschen“) und auf dem iPad aus einer anderen
@@ -4440,6 +4448,8 @@ function nameGross(s){
       <div class="warn gelb" id="samKlein" hidden style="margin:0 0 12px"><strong>Beschreibung sehr klein</strong>
         Die Beschreibung war im Foto sehr klein – das Ergebnis ist unsicher. Für ein besseres Ergebnis näher heran und neu fotografieren.
         <button class="btn" id="samKleinNeu" type="button" style="margin-top:10px">Neu fotografieren</button></div>
+      <div class="warn gelb" id="samUnsicher" hidden style="margin:0 0 12px"><strong>Ganzes Blatt unsicher</strong>
+        SAM war sich bei vielen Zeilen nicht sicher. Bitte jede Zeile mit dem Blatt vergleichen, auch die nicht markierten.</div>
       <div id="samListe"></div>
       <button class="btn ghost" id="samZeileNeu" type="button">Eintrag hinzufügen</button>
       <div class="actionbar"><div class="inner">
@@ -5072,8 +5082,8 @@ const ROW_SIZE     = 12;                       // Stromkreise je Verteilerreihe
 const AUTO_NAMES   = {rcd:'FI-Schutzschalter', rcbo:'FI/LS', ls:''};
 const REASONS      = {inaccessible:'Nicht zugänglich', function_ok:'Funktion geprüft, i.O.', other:'Andere'};
 const GEAR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M10.29 1.74 L13.71 1.74 L13.72 4.60 L16.02 5.55 L18.05 3.54 L20.46 5.95 L18.45 7.98 L19.40 10.28 L22.26 10.29 L22.26 13.71 L19.40 13.72 L18.45 16.02 L20.46 18.05 L18.05 20.46 L16.02 18.45 L13.72 19.40 L13.71 22.26 L10.29 22.26 L10.28 19.40 L7.98 18.45 L5.95 20.46 L3.54 18.05 L5.55 16.02 L4.60 13.72 L1.74 13.71 L1.74 10.29 L4.60 10.28 L5.55 7.98 L3.54 5.95 L5.95 3.54 L7.98 5.55 L10.28 4.60 Z M8.00 12.00 A4.00 4.00 0 1 0 16.00 12.00 A4.00 4.00 0 1 0 8.00 12.00 Z"/></svg>';
-const VERSION      = 'v1.321';                    // siehe Änderungsliste im Dateikopf
-const BUILD        = VERSION + ' · 16.12.2026';
+const VERSION      = 'v1.322';                    // siehe Änderungsliste im Dateikopf
+const BUILD        = VERSION + ' · 17.12.2026';
 /* Ab dieser Prüfdauer in Minuten fragt die App beim Bestätigen der Angaben nach,
    ob die errechnete Endzeit stimmt. */
 const DAUER_WARN   = 100;                        // zu lang: unplausibel im Protokoll
@@ -13101,6 +13111,7 @@ async function samLesen(P, fid, datei, tidP, nochmal){
   P.samLesung = {fid, laeuft:false, ok: !!d.ok && reihen.length > 0, fehler: d.fehler || '',
                  version: d.version || '', zeit: Date.now(), reihen,
                  klein: !!d.schriftKlein, schrift: d.schrift || null,      // v1.155: Schrift im Foto zu klein (SAM v0.53)
+                 unsicher: !!d.unsicher,                                   // v1.322: ganzes Blatt unsicher (SAM v0.62, ab 40 % markiert)
                  /* v1.207: Nummern ohne Text – Reserve oder verlorene Zeile, der Verteiler entscheidet */
                  leerNr: (d.reihen || []).filter(r => r.nr && !(r.bez || r.ort || r.sich)).map(r => String(r.nr)),
                  uebernommen: vorher ? vorher.uebernommen : undefined};
@@ -13859,6 +13870,9 @@ function renderSamListe(){
   /* v1.155 (Jean: warnen, wenn die Beschreibung im Foto zu klein war; die
      Liste bleibt, neu fotografieren ist ein Angebot) */
   $('#samKlein').hidden = !l.klein || !!PROJ.probe;
+  /* v1.322 (SLM-Kette, Jean: gelbe Karte, wenn das ganze Blatt unsicher ist – dann können auch
+     unmarkierte Zeilen falsch sein); neben „sehr klein“ nicht doppelt */
+  $('#samUnsicher').hidden = !l.unsicher || !!l.klein || !!PROJ.probe;
   const f = (txt, zweifelt) => txt ? `<span class="${zweifelt ? 'zw' : ''}">${esc(txt)}</span>` : '';
   $('#samListe').innerHTML = rs.map((z, i) => {
     if(z.uebernommen) return `<div class="list-item sam-zeile" style="opacity:.6">
