@@ -45,7 +45,8 @@ GitHub Pages aus `main` ausgeliefert. Nutzer ist Jean, Elektriker, kein Entwickl
   SAM in dieser App (`sam.html`, `sam-geraete.html`) weiter nur nach Freigabe. Geänderten Code auf den Mac bringen
   nur mit Jeans Freigabe der Fassung (Sicherheitsregel). Erinnerungen in eine an den Mac gebundene Sitzung lassen
   sich von dort nicht stellen; ein Cloud-Wecker per geplanter Aufgabe scheitert auch (dort fehlt `send_message`, 14.12.).
-  Weiter in der Sitzung „SLM: Mac-Läufe auswerten“ (session_015acvzuA6Erofwf7dmYNuCa).
+  Seit 17.12.2026 weiter in der Sitzung „SLM: weiter verbessern (ab 17.12.)“ (session_015acvzuvrHaPzgdkdW7RKfM);
+  Übergabe in `SLM-STEUERUNG.md`, Abschnitt „Übergabe 17.12.2026“.
 - **Vor jedem Push testen** (siehe unten). Wo es etwas zu sehen gibt, Bilder mit
   `SendUserFile` schicken. Ehrlich sagen, was sich hier nicht prüfen lässt
   (echtes iOS-Verhalten, Tastatur, Kamera, Fingergefühl).
