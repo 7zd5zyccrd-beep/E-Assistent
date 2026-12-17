@@ -783,6 +783,11 @@ F9–F11 a; F7 nach VDE-Nachtrag: R_PE je Kreis).
   Durchsicht: Kopfleiste springt sofort, Inhalt gleitet 320 ms, Strich 200 ms; ~10 Kurven/Dauern 120–520 ms;
   Erfassen ↔ Messen ohne Übergang (`go('board')` von `board`); `:active` per `filter` (Safari rechnet das ohne
   Grafik) klingt 120 ms nach, während die Seite schon gleitet. Jean: Zeilen werden beim Rollen nicht dunkel.
+  Messung 17.12.2026 (CPU ÷ 4, je Tipp): 5 Kreise 25–75 ms, 40 Kreise 40–90 ms – Daten kosten kaum etwas
+  (renderBoard ~10 ms), der Rest ist Stil/Layout der neuen Ansicht. 8–14 erzwungene Layouts je Wechsel (am meisten
+  `leistenPlatz`, 3× je `go`); Versuch: messen-dann-schreiben + nur in `syncSplit` → 111 → 80 Layouts, aber **keine**
+  messbare Zeitersparnis (die verbleibende Messung ist das Layout, das ohnehin anfällt) – verworfen, nicht wiederholen.
+  Mit der Zahl der Kreise wächst nur `abgangSpielen` (Umhängen in `.abgang-innen`: 5 Kreise ~10 ms, 80 Kreise ~54 ms).
 
 - **v1.317–v1.319 Raster:** von Jean am iPhone bestätigt (04.12.2026): „keine Mängel, lief alles flüssig“.
 
